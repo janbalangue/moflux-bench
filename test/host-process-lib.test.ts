@@ -132,6 +132,39 @@ describe("launching and supervising a child", { skip: process.platform === "win3
     assert.deepEqual([describeChildExit(stubborn), hostChildren.has(stubborn)], ["killed by signal SIGKILL", false]);
   });
 
+  test("a child that has exited but has not been collected yet is stopped without an error", async () => {
+    // `true` exits at once. Blocking this thread keeps Node from collecting it,
+    // which is the state a probe can find a child in between its exit and the
+    // next turn of the event loop. macOS answers EPERM for such a group.
+    const exited = launchCommand("exited", "true", []);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+    await terminateHostChild(exited);
+    assert.deepEqual([describeChildExit(exited), hostChildren.has(exited), exited.hostProcessGroup], ["exit code 0", false, null]);
+  });
+
+  test("a group the kernel will not signal counts as gone, and any other probe failure is raised", async (t) => {
+    const probes: unknown[][] = [];
+    let code = "EPERM";
+    t.mock.method(process, "kill", (pid: number, signal?: string | number): true => {
+      probes.push([pid, signal]);
+      throw Object.assign(new Error(`kill ${code}`), { code });
+    });
+    // No such process is started: only the probe's answer is under test.
+    const ended = (): HostChild => ({
+      label: "ended", pid: 4_000_000, hostProcessGroup: 4_000_000, hostClosed: true, exitCode: 0, signalCode: null,
+      stdout: { destroy() {} }, stderr: { destroy() {} }, kill: () => true,
+    }) as unknown as HostChild;
+
+    const unsignalable = ended();
+    await terminateHostChild(unsignalable);
+    assert.deepEqual([probes, unsignalable.hostProcessGroup], [[[-4_000_000, 0]], null]);
+
+    code = "EINVAL";
+    const refused = ended();
+    await assert.rejects(terminateHostChild(refused), { message: "kill EINVAL", code: "EINVAL" });
+    assert.equal(refused.hostProcessGroup, 4_000_000);
+  });
+
   test("stopHostChildren stops every child that is still running", async () => {
     const first = launch("sleeper", "setInterval(() => {}, 1000)");
     const second = launch("sleeper two", "setInterval(() => {}, 1000)");

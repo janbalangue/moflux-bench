@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.56.1 - 2026-12-01
+
+- Fix a race that ended a run with `Demo failed: kill EPERM`. To tell whether
+  a host process it started is gone, the presenter probes that process's
+  group. macOS answers `EPERM`, not `ESRCH`, for a group whose processes have
+  all exited and are waiting to be collected, and the probe raised that as a
+  failure. A child is in that state between its exit and the next turn of the
+  presenter's event loop. `demo/host-process-lib.ts` now reads `EPERM` as
+  "nothing in this group is running", and `terminateHostChild` waits for the
+  child's exit to be recorded before it resolves.
+- The probe has had this gap since 0.51.0. On 2026-12-01 it ended a
+  `demo:coordinator:adaptive` ladder at seed 1 of its 0 ms rung. In a loop
+  that stops six `sleep` processes at a time, the 0.56.0 library raised
+  `EPERM` in 158 of 300 rounds on Node.js 24.18.0. The fixed library raised
+  none in 300 rounds on 24.18.0 or on 24.22.1, and every child's exit was
+  recorded when the stop returned.
+- Two unit tests cover it. One stops a child that has exited and has not been
+  collected, which fails on macOS without the fix. The other gives the probe
+  `EPERM`, and then an error that must still be raised, on any platform.
+- No measurement, summary field, pin or published evidence changed.
+
 ## 0.56.0 - 2026-12-01
 
 - Pin licensed benchmark runs, including vLLM, to Tyr 0.36.1 and Latchflo

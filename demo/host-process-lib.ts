@@ -153,12 +153,25 @@ export interface KillableChild {
 
 export const hostChildren = new Set<HostChild>();
 
+/**
+ * True while a process of the group this launch owns is still running.
+ *
+ * The kernel has two ways to say that none is. `ESRCH` means the group no
+ * longer exists. `EPERM` means it still has an entry but nothing in it can be
+ * signaled, which is what macOS answers for a group whose processes have all
+ * exited and are waiting to be collected. A child sits in that state between
+ * its exit and the next turn of this process's event loop, so a probe made in
+ * between sees it. Treating that answer as a failure ended a demo with
+ * "kill EPERM" while it was only stopping a process that had already exited.
+ */
 function ownedGroupAlive(child: { hostProcessGroup?: number | null } | null | undefined): boolean {
   if (!child?.hostProcessGroup) return false;
   try { process.kill(-child.hostProcessGroup, 0); return true; }
   catch (error) {
-    if (dig(error, "code") !== "ESRCH") throw error;
-    // Once the owned group is gone, retire its identifier permanently.
+    const code = dig(error, "code");
+    if (code !== "ESRCH" && code !== "EPERM") throw error;
+    // Once nothing in the owned group is running, retire its identifier
+    // permanently: the number can be given to an unrelated group later.
     child.hostProcessGroup = null;
     return false;
   }
@@ -370,6 +383,11 @@ export async function terminateHostChild(child: HostChild | null | undefined, gr
     const forceDeadline = Date.now() + 500;
     while (running() && Date.now() < forceDeadline) await sleep(25);
   }
+  // The group can be found empty before this process has collected the
+  // child's exit. Callers read how the child ended once this resolves, so give
+  // the event loop the turn it needs to record that.
+  const exitDeadline = Date.now() + 500;
+  while (child.pid !== undefined && describeChildExit(child) === null && Date.now() < exitDeadline) await sleep(5);
   child.hostProcessGroup = null;
   child.stdout?.destroy();
   child.stderr?.destroy();
