@@ -76,11 +76,11 @@ A refusal made with a zero capacity envelope is not token pressure, even when
 Tyr reports `budget_limit`. It is Tyr's fail-closed state between Latchflo
 grants. The load generator and summaries report it as `grantUnavailable`,
 outside the token and concurrency counts, and the `managedGrantContinuity` gate
-makes it invalidate the seed. This experiment pins Latchflo 0.20.1, which
+makes it invalidate the seed. This experiment pins Latchflo 0.21.0, which
 renews live leases before they expire and commits idle-floor lending without
-waiting for expiry. It also pins Tyr 0.35.0, whose 502 responses name the
-transport cause. All current benchmark commands now share Latchflo 0.20.1 and
-Tyr 0.35.0 defaults. Saved results retain their originally recorded runtimes. Metal arms also report host memory pressure, swap and
+waiting for expiry. It also pins Tyr 0.36.1, whose 502 responses name the
+transport cause. All current benchmark commands now share Latchflo 0.21.0 and
+Tyr 0.36.1 defaults. Saved results retain their originally recorded runtimes. Metal arms also report host memory pressure, swap and
 thermal state as `hostPressure`. The `hostMemoryHeadroom` gate makes a seed
 inconclusive if any arm hit critical pressure, swapped out more than 256 MiB,
 or lost its pressure samples. vLLM's `--gpu-memory-utilization` defaults to 0.4

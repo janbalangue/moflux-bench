@@ -70,7 +70,7 @@ describe("tenantFairnessSummary", () => {
       "schemaVersion", "benchmark", "generatedAt", "runtime", "policy", "seeds", "passed", "acceptance", "premium", "noisy", "classLending", "upstream429s", "results",
     ]);
     assert.deepEqual([summary.schemaVersion, summary.benchmark, summary.generatedAt, summary.seeds, summary.passed], [4, "tenant-fairness", AT, [3, 1, 2], true]);
-    assert.deepEqual(summary.runtime, { tyr: "0.35.0", latchflo: "0.20.1", asyncBulkheadLlm: "3.18.0", asyncBulkheadTs: "1.0.1" });
+    assert.deepEqual(summary.runtime, { tyr: "0.36.1", latchflo: "0.21.0", asyncBulkheadLlm: "3.19.1", asyncBulkheadTs: "1.0.1" });
     assert.deepEqual(summary.policy, classGrants());
   });
 

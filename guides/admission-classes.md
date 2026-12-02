@@ -1,7 +1,7 @@
 # Authenticated admission classes
 
 The four-arm admission-class benchmark introduced in MoFlux Bench 0.16.0 and
-upgraded in 0.18.0 now runs against **Tyr 0.35.0** and **Latchflo 0.20.1**. Every seed replays the same immutable
+upgraded in 0.18.0 now runs against **Tyr 0.36.1** and **Latchflo 0.21.0**. Every seed replays the same immutable
 trace through equal 32-request / 64,000-token physical pools:
 
 - `sim-shared` applies only the fleet-wide pool envelope.
@@ -10,15 +10,15 @@ trace through equal 32-request / 64,000-token physical pools:
 - `sim-protected` keeps those ceilings and adds static fleet-wide floors: premium
   gets 4 concurrent / 8,000 tokens; noisy gets 4 concurrent / 36,000 tokens.
 - `sim-adaptive` uses the same nominal floors and ceilings but enables Latchflo
-  0.11.0 demand-aware class-floor lending from Tyr 0.35.0 per-class heartbeats.
+  0.11.0 demand-aware class-floor lending from Tyr 0.36.1 per-class heartbeats.
 
 Noisy traffic starts five seconds after premium traffic. All four arms now use
 the same 240-second steady lease. Each seed starts from a fresh Latchflo/Tyr
 control-plane state so a restored 240-second grant from an earlier seed cannot
 prevent the next seed from exercising idle-floor lending. Before the adaptive
 trace begins, the runner explicitly waits until the quiet noisy floor is proven
-lent. The adaptive arm keeps a 1-second idle threshold and relies on Tyr 0.35.0
-plus Latchflo 0.20.1's acknowledged class handoff to restore that floor before
+lent. The adaptive arm keeps a 1-second idle threshold and relies on Tyr 0.36.1
+plus Latchflo 0.21.0's acknowledged class handoff to restore that floor before
 the lent lease expires. (The 0.12.0 successor-authority change applies to physical
 capacity-group handoffs; class-only handoffs retain their predecessor-lease proof.) After workload sampling ends, the runner keeps a bounded
 15-second synchronization window and actively reconciles until Tyr has actually
@@ -58,7 +58,7 @@ Every capacity control plane in this space says "protected floor". The question
 that decides whether one is worth deploying is what happens at the moment the
 floor is demanded back while a borrower is still holding it. MoFlux Bench 0.31.0
 adds two arms that make the three possible answers distinguishable, using
-Latchflo 0.20.1's per-resource restoration contracts and Tyr 0.35.0's bounded
+Latchflo 0.21.0's per-resource restoration contracts and Tyr 0.36.1's bounded
 borrowed-slot deadline:
 
 ```bash
@@ -78,7 +78,7 @@ floors are identical, so the release mechanism is the only variable:
 Three things this benchmark is careful about, because each is easy to overstate:
 
 **The deadline is unconditional.** Measured directly against
-`tyr-admission-controller:0.31.0` (0.32.0 and 0.33.0 made no admission change; not remeasured on 0.35.0):
+`tyr-admission-controller:0.31.0` (0.32.0 and 0.33.0 made no admission change; not remeasured on 0.35.0 or 0.36.1):
 a borrowed request is abandoned `deadlineMs`
 after admission even with zero contention and nothing waiting on the floor. It
 bounds how long a borrowed slot may be held, *not* how long it may be held after

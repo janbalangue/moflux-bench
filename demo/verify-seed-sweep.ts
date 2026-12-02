@@ -501,8 +501,8 @@ assert.throws(
 const runtimeRecords = structuredClone(records);
 for (const record of runtimeRecords) {
   record.moflux.runtime = {
-    tyr: { version: "0.35.0", image: "tyr-admission-controller:0.35.0" },
-    latchflo: { version: "0.20.1", image: "latchflo-control-plane:0.20.1" },
+    tyr: { version: "0.36.1", image: "tyr-admission-controller:0.36.1" },
+    latchflo: { version: "0.21.0", image: "latchflo-control-plane:0.21.0" },
   };
 }
 assert.deepEqual(
@@ -513,7 +513,7 @@ assert.equal(aggregate.runtime, null);
 found(runtimeRecords[1].moflux.runtime).latchflo = { version: "0.19.0", image: "latchflo-control-plane:0.19.0" };
 assert.throws(
   () => buildSweepSummary({ mode: "compare", fault: false, seeds: [1, 2], records: runtimeRecords }),
-  /seed 2 ran MoFlux on Tyr 0\.35\.0 \/ Latchflo 0\.19\.0, not Tyr 0\.35\.0 \/ Latchflo 0\.20\.1/,
+  /seed 2 ran MoFlux on Tyr 0\.36\.1 \/ Latchflo 0\.19\.0, not Tyr 0\.36\.1 \/ Latchflo 0\.21\.0/,
 );
 
 // Fixtures predating the field read as the rolling window; a sweep reports the

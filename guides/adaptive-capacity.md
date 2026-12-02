@@ -26,11 +26,11 @@ reconciliation with a fixed 32-slot / 64,000-token envelope. `adaptive-28-4` is
 the control policy: interactive and batch keep 28/4 concurrency entitlements and
 24,000/40,000-token entitlements, and a demanding member retains its full
 entitlement. `adaptive-headroom-28-4` keeps those same nominal entitlements but
-uses Latchflo 0.20.1's demand-safe, non-stranding sustained headroom lending (introduced in 0.12.4) on
+uses Latchflo 0.21.0's demand-safe, non-stranding sustained headroom lending (introduced in 0.12.4) on
 `sim-interactive`. Protected/no-current-demand telemetry may expose headroom as
 before. A demanding interactive member may additionally lend only after safe
 slack persists for 3,000 ms, and that active-demand release is hard-capped at
-2 concurrency slots and 10,000 tokens. Under the current Latchflo 0.20.1 runtime, long-lived
+2 concurrency slots and 10,000 tokens. Under the current Latchflo 0.21.0 runtime, long-lived
 pressure-free demand remains `demanding`; `starved` requires aged demand plus
 pending or recent rejection pressure. Rejection pressure, starvation, stale or
 incomplete telemetry, pending work, or loss of the sustained-safety condition
@@ -48,7 +48,7 @@ The bounded local waiter behavior introduced in MoFlux Bench 0.27.0 remains enab
 replica pins `queueTimeoutMs: 750`, so the queue converts only short concurrency
 transients into waiting rather than becoming a second backlog. Tyr continues to
 report live `pending` demand on its authenticated Latchflo heartbeat. Sustained
-pressure therefore makes interactive headroom ineligible under Latchflo 0.20.1,
+pressure therefore makes interactive headroom ineligible under Latchflo 0.21.0,
 while a single short wait can complete locally without taking capacity away from
 the four-slot batch floor. If that bounded wait expires, Tyr returns an
 attributable admission rejection as HTTP 504 with `x-admission-reason: timeout`;

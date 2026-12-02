@@ -12,7 +12,7 @@ npm test
 npm run verify:all
 ```
 
-Docker Compose v2 is required only for the public walkthrough and the licensed MoFlux presenter. The licensed stack is pinned to Tyr 0.35.0, Latchflo 0.20.1, async-bulkhead-llm 3.18.0, and async-bulkhead-ts 1.0.1. Tyr is Apache-2.0 and developed in its own repository, [janbalangue/tyr-admission-controller](https://github.com/janbalangue/tyr-admission-controller); send Tyr changes there. Latchflo is proprietary. Neither Tyr nor Latchflo images are accepted as repository contributions.
+Docker Compose v2 is required only for the public walkthrough and the licensed MoFlux presenter. The licensed stack is pinned to Tyr 0.36.1, Latchflo 0.21.0, async-bulkhead-llm 3.19.1, and async-bulkhead-ts 1.0.1. Tyr is Apache-2.0 and developed in its own repository, [janbalangue/tyr-admission-controller](https://github.com/janbalangue/tyr-admission-controller); send Tyr changes there. Latchflo is proprietary. Neither Tyr nor Latchflo images are accepted as repository contributions.
 
 ## Pull requests
 

@@ -21,8 +21,8 @@
   were hit while building this. Check that peak occupancy reaches the envelope
   and that success rates are neither 0% nor 100% before trusting a comparison.
 - **Adaptive capacity-floor restoration is acknowledged and non-preemptive.**
-  Tyr 0.35.0 reports bounded per-class demand plus ordered class occupancy
-  evidence. Latchflo 0.20.1 transfers physical handoff safety authority to the
+  Tyr 0.36.1 reports bounded per-class demand plus ordered class occupancy
+  evidence. Latchflo 0.21.0 transfers physical handoff safety authority to the
   restrictive successor grants after every drain ACK, so natural expiry of the
   predecessor lease no longer aborts an otherwise safe restoration. Running
   borrowers are never revoked; the lower shared authority drains by attrition,

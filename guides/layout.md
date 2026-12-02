@@ -90,7 +90,7 @@ demo/openai-overload-calibration-lib.ts the sustained calibration: options, plan
 demo/openai-overload-burst-lib.ts the legacy burst calibration
 demo/openai-overload-compare-lib.ts the comparison: options, plan, an arm's replay, the summary
 demo/openai-overload-stack-lib.ts identity tokens for Tyr, the JWKS server, the wait for Tyr
-demo/restoration-contract-lib.ts Latchflo 0.20.1 per-resource restoration contracts
+demo/restoration-contract-lib.ts Latchflo 0.21.0 per-resource restoration contracts
 demo/restoration-enforceability-lib.ts what a restoration mechanism guarantees, and its bill
 demo/restoration-evidence-lib.ts what Tyr and Latchflo recorded about a restoration
 demo/version-lib.ts   shared runtime capability gating

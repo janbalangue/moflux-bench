@@ -24,15 +24,15 @@ cannot release the protected floor. Once the measured load generator is running,
 the presenter waits for a fresh interactive demand report and then arms the
 configured demand policy. Each accepted grant must also have enough remaining
 lifetime for a stable benchmark start. Startup fails if any live local grant is
-too small or too close to expiration. Pool creation also sends Latchflo 0.20.1's durable
+too small or too close to expiration. Pool creation also sends Latchflo 0.21.0's durable
 minimum-grant invariants: one concurrency slot, 755 tokens for interactive, and
 9,942 tokens for batch. Latchflo therefore rejects an unusable split before it
 can issue a zero-capacity or sub-request grant.
 
 ## Runtime, protocol and progressive reconciliation
 
-The licensed path is pinned to **Tyr 0.35.0**, **Latchflo 0.20.1**,
-**async-bulkhead-llm 3.18.0**, and **async-bulkhead-ts 1.0.1**. The canonical
+The licensed path is pinned to **Tyr 0.36.1**, **Latchflo 0.21.0**,
+**async-bulkhead-llm 3.19.1**, and **async-bulkhead-ts 1.0.1**. The canonical
 comparison uses Anthropic-shaped streaming because that protocol exposes input
 usage at `message_start` and cumulative output usage while the response is still
 active. Tyr enables progressive reconciliation on every benchmark pool with a
@@ -62,9 +62,9 @@ preflight, but it is not required before the canonical command.
 
 ## Capacity-aware routing
 
-Tyr 0.35.0 capacity-aware routing is enabled for the licensed four-replica
+Tyr 0.36.1 capacity-aware routing is enabled for the licensed four-replica
 MoFlux arm. Managed Tyr configs start with `peers: []`: each replica advertises
-its routable endpoint when it registers, Latchflo 0.20.1 publishes a durable,
+its routable endpoint when it registers, Latchflo 0.21.0 publishes a durable,
 versioned `routingTopology`, and Tyr applies only newer topology revisions. Tyr
 then polls private capacity snapshots for the currently active peers and may
 forward a request once to the peer with better request-specific headroom. Tyr

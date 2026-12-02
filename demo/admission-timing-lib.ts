@@ -75,7 +75,7 @@ export interface AdmissionClockOverhead {
 
 export const ADMISSION_TIMING_FRAMING =
   "Redis's atomic Lua reserve round trip is its entire admission-decision cost. " +
-  "MoFlux decision duration is Tyr/async-bulkhead-llm synchronous local decision work and explicitly excludes queue wait; " +
+  "MoFlux decision duration is Tyr/async-bulkhead-llm local decision work and explicitly excludes queue wait; " +
   "queue wait is reported separately and is not included in the overhead comparison.";
 
 const TYR_TIMING_MIN_VERSION: Readonly<VersionTuple> = [0, 27, 0];

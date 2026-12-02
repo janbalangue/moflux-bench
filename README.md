@@ -94,8 +94,8 @@ and most also run Latchflo, which needs a licensed image.
 | [vLLM contention](guides/vllm-contention.md) | How do FCFS, native priority, a rigid partition and MoFlux lending compare on one GPU-backed server? | `npm run demo:vllm:dry-run` | Tyr, Latchflo, vLLM |
 | [Live OpenAI](guides/live-openai.md) | Is Tyr compatible with a real provider, and does it help under provider overload? | `npm run demo:openai:dry-run` | Tyr, an OpenAI API key |
 
-Licensed runs are pinned to Tyr 0.35.0, Latchflo 0.20.1, async-bulkhead-llm
-3.18.0 and async-bulkhead-ts 1.0.1.
+Licensed runs are pinned to Tyr 0.36.1, Latchflo 0.21.0, async-bulkhead-llm
+3.19.1 and async-bulkhead-ts 1.0.1.
 
 → [Runtime pins and comparison limits](guides/runtime-pins.md)
 

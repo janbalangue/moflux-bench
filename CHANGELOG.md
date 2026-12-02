@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.56.0 - 2026-12-01
+
+- Pin licensed benchmark runs, including vLLM, to Tyr 0.36.1 and Latchflo
+  0.21.0. async-bulkhead-llm is now 3.19.1, which Tyr 0.36.1 adopted.
+  async-bulkhead-ts remains 1.0.1: Tyr 0.36.1 still vendors it, although 1.0.2
+  exists. vLLM remains 0.18.0. `demo:prepare` migrates standard local image
+  tags and preserves custom registry references.
+- No Tyr configuration, schema, route or metric name changed, and Latchflo
+  0.21.0 has no SQLite schema or agent protocol change. The 16 Tyr configs
+  under `demo/` pass `tyr validate` on the 0.36.1 build.
+- Tyr 0.36.0 changes no admission behavior. It is the first Tyr release with a
+  published container image. The pinned default is still the local tag
+  `tyr-admission-controller:0.36.1`, and building it from source now needs
+  BuildKit, Docker's default builder.
+- Tyr 0.36.1 admits requests that reach a pool in the same tick under a
+  class's `protectedConcurrent` floor when capacity covers them. Tyr 0.35.0
+  could refuse one of them with `429 concurrency_limit`. The admission-class
+  and restoration arms, the Ollama and vLLM experiments and the live OpenAI
+  overload comparison set such floors, so their concurrency rejections are not
+  comparable with Tyr 0.35.0 runs. The paired sweep, lending, headroom and
+  coordinator-ladder pools have no admission classes.
+- On Tyr 0.36.1 a request that finds a free slot is decided when it is made.
+  A limits update applied later in the same tick no longer changes its outcome
+  or the revision in `x-admission-revision` and in its provenance event; Tyr
+  0.35.0 decided such a request after the update. A provenance event's
+  `limits` are those of the revision that admitted the request. The
+  handoff-ordering proof reads that revision's grant from the event, and the
+  burst-recovery readiness gate reads the batch floor in its `limits`. Neither
+  needed a change.
+- Tyr 0.36.1 ends `tyr_admission_queue_wait_seconds` when the slot is granted.
+  The reservation made in that step and the resumption of the request now
+  count toward `tyr_admission_decision_seconds`. For a request that does not
+  queue, one microtask hop moved from the first histogram to the second. The
+  decision and queue-wait means in a MoFlux arm's summary, which the
+  coordinator ladder fits against distance, are not comparable with Tyr 0.35.0
+  runs.
+- The admission-timing `framing` in a new arm summary and in a new ladder
+  report, and the note the ladder prints, no longer call Tyr's decision work
+  synchronous. Neither does the coordinator-distance guide. Tyr 0.36.1's own
+  description dropped the word. Saved summaries keep the text they have.
+- Latchflo 0.21.0 adds optional PostgreSQL persistence, selected with
+  `LATCHFLO_POSTGRES_URL`. No benchmark stack sets it, so every command still
+  runs the controller on its SQLite file, and no run has used PostgreSQL.
+- Latchflo 0.21.0 adds `GET /v1/events?after=<id>`, which returns the events
+  after an id, oldest first. No command uses it. Each still reads the
+  newest-1,000 page of `/v1/events`, which is unchanged, so events older than
+  that page are still not read.
+- Latchflo 0.21.0 lets a restarted controller adopt its predecessor's leases
+  on the holders' first polls. No benchmark command restarts the controller,
+  so no run measures that. 0.21.0 also refuses a string that contains a NUL
+  character, and a pool, capacity-group or agent-instance name longer than 255
+  characters. The harness sends neither.
+- Saved evidence retains its original runtime metadata. Compare new
+  0.36.1/0.21.0 runs with 0.35.0/0.20.1 runs as separate runtime cohorts.
+  Latchflo 0.21.0's packaged compatibility suite runs Tyr 0.35.0, and neither
+  release records a run of the two new versions together. No run has been made
+  on the new pins.
+
 ## 0.55.0 - 2026-12-01
 
 - Start moving the harness to TypeScript. Everything under `load/`, `sim/` and

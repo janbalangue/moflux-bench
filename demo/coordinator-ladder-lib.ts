@@ -236,7 +236,7 @@ export function buildLadderReport({
        */
       admissionDecision: {
         status: admissionDecisionStatus(rungs[0]?.admissionDecisionSamples),
-        framing: "Redis atomic reserve total decision cost vs MoFlux synchronous decisionDuration excluding queue wait; admitted and rejected are reported separately.",
+        framing: "Redis atomic reserve total decision cost vs MoFlux local decisionDuration excluding queue wait; admitted and rejected are reported separately.",
         samplesPerRung: rungs.map((r) => ({
           coordinatorLatencyMs: r.coordinatorLatencyMs,
           admitted: r.admissionDecisionAdmittedSamples ?? null,
@@ -368,7 +368,7 @@ export function printLadderFindings(report: LadderReport) {
   }
   console.log(
     "   admission-cost framing: Redis's atomic Lua reserve round trip is the complete Redis decision cost; " +
-      "MoFlux decisionDuration is synchronous local Tyr/ABL work and excludes queue wait. Outcomes are never pooled.",
+      "MoFlux decisionDuration is local Tyr/ABL work and excludes queue wait. Outcomes are never pooled.",
   );
 
   const cross = report.pairedCrossover?.ttftP50;

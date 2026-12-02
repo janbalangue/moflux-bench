@@ -24,14 +24,14 @@ npm run demo:headroom:compare  # paired 28/4 policy comparison
 npm run demo:headroom:compare:lend1  # the same comparison with a one-slot lend
 ```
 
-`demo:handoff` is the shortest release-level proof for the current Latchflo 0.20.1 /
-Tyr 0.35.0 physical-capacity handoff: five lognormal seeds, the exact classic `adaptive-28-4` profile,
+`demo:handoff` is the shortest release-level proof for the current Latchflo 0.21.0 /
+Tyr 0.36.1 physical-capacity handoff: five lognormal seeds, the exact classic `adaptive-28-4` profile,
 and the full adaptive safety gate without spending time on the extra control
 arms. Demand-aware runs use a 120-second steady-state grant TTL and do not start
 load until the fleet has at least 55 seconds of grant runway remaining for the
 default 45-second phase. The acknowledged drain + fresh occupancy + commit path therefore has ample
 time to complete by attrition. Before every restrictive drain is ACKed, the
-predecessor lease remains authoritative; after that ACK barrier, Latchflo 0.20.1
+predecessor lease remains authoritative; after that ACK barrier, Latchflo 0.21.0
 uses the prepared successor-grant expiry as the safety deadline. Natural source
 lease expiry after the ACK barrier no longer invalidates restoration. This
 removes the old 11-second lease-cycle timing dependency without weakening the
@@ -44,8 +44,8 @@ token settings are rejected. `demo:lending` remains the focused static-partition
 
 ## The workload
 
-`--lending` widens the idle window from 35% to 60% of the phase so Tyr 0.35.0
-can report an idle batch pool and Latchflo 0.20.1 can safely lend its protected
+`--lending` widens the idle window from 35% to 60% of the phase so Tyr 0.36.1
+can report an idle batch pool and Latchflo 0.21.0 can safely lend its protected
 floor. The presenter creates a demand-aware capacity group with 28/4 protected
 concurrency and 24,000/40,000-token guarantees, while both pools may borrow up
 to the shared 32-slot/64,000-token envelope. The larger token envelope is
@@ -65,9 +65,9 @@ response timing:
 | Question | Required evidence |
 |---|---|
 | Did interactive borrow? | Idle-window occupancy above 28 **and** a Latchflo `capacity_group.lending_observed` event |
-| Did the floor come back? | A Latchflo 0.20.1 restoration handoff commits **and** a post-lending Tyr `/stats` sample shows the full 4-slot / 40,000-token batch floor applied |
+| Did the floor come back? | A Latchflo 0.21.0 restoration handoff commits **and** a post-lending Tyr `/stats` sample shows the full 4-slot / 40,000-token batch floor applied |
 | Was transfer ordered safely? | `handoff_prepared` → the **first** `applied` ACK for every unique drain grant → `handoff_committed`; later duplicate ACKs are diagnostic only |
-| Did the commit actually precede batch admission? | Tyr 0.35.0 exact admission provenance is scoped to the causal restoration handoff: only admissions at or after that handoff's `handoff_prepared` event and belonging to its predecessor/successor grant lineage are considered. The first relevant batch admission must use a staged successor grant ID. A lineage-matched predecessor admission is a proved violation; unrelated or pre-handoff admissions are ignored; dropped/capture-failed provenance is inconclusive. |
+| Did the commit actually precede batch admission? | Tyr 0.36.1 exact admission provenance is scoped to the causal restoration handoff: only admissions at or after that handoff's `handoff_prepared` event and belonging to its predecessor/successor grant lineage are considered. The first relevant batch admission must use a staged successor grant ID. A lineage-matched predecessor admission is a proved violation; unrelated or pre-handoff admissions are ignored; dropped/capture-failed provenance is inconclusive. |
 | Did handoff stay within its safety authority? | Before drain ACKs, the predecessor lease is authoritative; after every restrictive drain is ACKed, commit must occur before the prepared successor-grant deadline |
 | Was capacity ever double allocated? | 500 ms Tyr `/stats` samples never exceed the 32-slot / 64,000-token physical envelope |
 | How long did each stage take? | Reliable demand timing when available, drain → first complete unique-ACK barrier → commit → first data-plane-restored sample. The sampled first-admission interval remains a latency diagnostic; exact grant provenance supplies the ordering proof. Client response headers and completion are reported separately. |
@@ -87,7 +87,7 @@ lending.
 
 ## Admission timing and provenance
 
-Version 0.21.0 corrects an important measurement error in earlier releases.
+MoFlux Bench 0.21.0 corrects an important measurement error in earlier releases.
 The load generator's first 2xx is **not** an admission timestamp: Tyr cannot
 send those response headers until the provider has completed prefill and sent
 its own headers. Client timing is therefore named `firstResponseHeadersAtMs`

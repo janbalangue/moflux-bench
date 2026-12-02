@@ -111,11 +111,11 @@ does not override the two-sided verdict threshold.
 
 The ladder also records admission-decision cost directly for both Redis and
 MoFlux. Redis exports per-outcome decision sum/count metrics around its atomic
-Lua reserve; MoFlux reads Tyr 0.35.0's per-outcome decision histogram
+Lua reserve; MoFlux reads Tyr 0.36.1's per-outcome decision histogram
 `_sum`/`_count` deltas. Paired sensitivity therefore fits admitted and rejected
 decision cost separately against coordinator distance rather than pooling
 outcomes. Redis's slope measures the coordinator round-trip dependency; MoFlux's
-slope tests whether its local synchronous decision work remains independent of
+slope tests whether its local decision work remains independent of
 that distance. TTFT remains the user-visible consequence, with provider
 latency, retries and queueing left visible rather than mistaken for decision
 cost.
@@ -160,7 +160,7 @@ npm run demo:coordinator:adaptive -- --resume=20260813T201610Z
 
 The admission-cost measurement introduced in MoFlux Bench 0.27.0 measures both sides directly. Redis times its atomic Lua
 reserve round trip, which grants or refuses immediately and therefore has no
-separate queue-wait component. Tyr 0.35.0 exports
+separate queue-wait component. Tyr 0.36.1 exports
 `tyr_admission_decision_seconds` and `tyr_admission_queue_wait_seconds`; the
 benchmark reads histogram `_sum` / `_count` values before and after each run so
 startup traffic cannot enter the result.
@@ -168,9 +168,16 @@ startup traffic cannot enter the result.
 The comparison is intentionally **per outcome**. `admitted` and `rejected` get
 separate decision means because Redis and MoFlux can reject at different rates
 for different reasons; pooling them would compare different mixtures. Tyr's
-`decisionDuration` is synchronous local admission work and explicitly excludes
-the awaited concurrency queue. Queue wait is retained as a separate diagnostic
+`decisionDuration` is local admission work and explicitly excludes the wait for
+a concurrency slot. Queue wait is retained as a separate diagnostic
 and is never added to the MoFlux decision-cost headline.
+
+Tyr 0.36.1 moved the boundary between the two histograms. The wait now ends
+when the slot is granted, so the reservation made in that step and the
+resumption of the request after it count as decision time. For a request that
+does not queue, one microtask hop moved from queue wait to decision time.
+Decision and queue-wait means from Tyr 0.36.1 are therefore not comparable with
+those from Tyr 0.35.0 or earlier.
 
 For every Tyr pool/outcome/admission-class series, the benchmark requires the
 decision histogram count, queue-wait histogram count, and
@@ -187,7 +194,7 @@ conservative. The benchmark asserts the managed arm is actually running
 `admissionMode: enforce` from Tyr `/stats` before collecting any timing claim.
 
 The report framing is explicit: **Redis's atomic reserve round trip is its total
-decision cost; MoFlux's decision duration is local synchronous Tyr/ABL work and
+decision cost; MoFlux's decision duration is local Tyr/ABL work and
 excludes queue wait.** No quantile interpolation is used for the headline.
 
 ## Rung order is a variable

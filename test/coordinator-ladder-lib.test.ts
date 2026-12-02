@@ -108,7 +108,7 @@ const report = (ladder: Map<string, RungArm[]>, changes: Partial<LadderState> = 
 /** The seeds and rungs of each series. */
 const shape = (series: ReturnType<typeof seriesBySeed>) => series.map((entry) => [entry.seed, entry.rungs.map((rung) => rung.coordinatorLatencyMs)]);
 
-const FRAMING = "Redis atomic reserve total decision cost vs MoFlux synchronous decisionDuration excluding queue wait; admitted and rejected are reported separately.";
+const FRAMING = "Redis atomic reserve total decision cost vs MoFlux local decisionDuration excluding queue wait; admitted and rejected are reported separately.";
 
 describe("readSeedArms", () => {
   /** An arm's summary as a current sweep writes it, as far as the ladder reads it. */
@@ -431,7 +431,7 @@ const row = (name: string, slope: string, interval: string, degrading: string, a
 });
 const HEADING = "Sensitivity to coordinator distance";
 const COST_FRAMING = "admission-cost framing: Redis's atomic Lua reserve round trip is the complete Redis decision cost; " +
-  "MoFlux decisionDuration is synchronous local Tyr/ABL work and excludes queue wait. Outcomes are never pooled.";
+  "MoFlux decisionDuration is local Tyr/ABL work and excludes queue wait. Outcomes are never pooled.";
 const redisRow = row("redis", "2 ms/ms", "[2, 2]", "3/3", "1 ms/ms", "1 ms/ms", "degrades");
 const mofluxRow = row("moflux", "0 ms/ms", "[0, 0]", "0/3", "0 ms/ms", "0 ms/ms", "insensitive");
 const REDIS_DEGRADES = "redis: degrades — 95% interval excludes zero from above.";
