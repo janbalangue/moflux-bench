@@ -100,7 +100,7 @@ Rehearse the legacy one-pair flow with `npm run demo:single`, or choose seeds
 explicitly:
 
 ```bash
-node demo/seed-sweep.mjs --seeds=3,7,11 --step
+node demo/seed-sweep.ts --seeds=3,7,11 --step
 ```
 
 ## What a result records
@@ -123,7 +123,7 @@ existing copy without `--force`:
 
 ```bash
 npm run evidence:list
-node demo/publish-evidence.mjs --as=video-seed-sweep
+node demo/publish-evidence.ts --as=video-seed-sweep
 ```
 
 ## Concurrency and token splits
@@ -136,7 +136,7 @@ combined with either percentage-based concurrency flag.
 
 ```bash
 MOFLUX_BENCH_RESULTS_DIR=results/interactive-first-31-1 \
-  node demo/seed-sweep.mjs --seeds=1-5 --pause-ms=0 \
+  node demo/seed-sweep.ts --seeds=1-5 --pause-ms=0 \
   --batch-concurrency-slots=1 --batch-token-percent=25
 ```
 

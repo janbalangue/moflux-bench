@@ -25,7 +25,7 @@ npm run demo:coordinator      # full sweep at 0, 1, 5, 15, 30, 50ms
 `--coordinator-latency-ms` is applied to the Redis client's every command.
 Only arm 4 receives it, because only arm 4 consults a coordinator while
 admitting; sending it to the others would make them look sensitive to a service
-they never call. `demo/verify-loadgen-args.mjs` enforces that routing.
+they never call. `demo/verify-loadgen-args.ts` enforces that routing.
 
 Since 0.19.0, provider-sim readiness is taken from its own `server.listen()`
 callback banner rather than from an HTTP client probe. The ladder repeatedly

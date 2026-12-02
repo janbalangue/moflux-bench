@@ -21,8 +21,8 @@ import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 
-import { retainDiagnostics } from "./diagnostics-lib.mjs";
-import { buildTrace } from "../load/trace-lib.mjs";
+import { retainDiagnostics } from "./diagnostics-lib.ts";
+import { buildTrace } from "../load/trace-lib.ts";
 import {
   DEFAULT_VLLM_IMAGE,
   DEFAULT_VLLM_MODEL,
@@ -35,7 +35,7 @@ import {
   VLLM_VERSION,
   ensureDemoEnv,
   imageMatchesVersion,
-} from "./env-lib.mjs";
+} from "./env-lib.ts";
 import {
   assertSafeOutputFile,
   assertSafeResultsDir,
@@ -44,7 +44,7 @@ import {
   repoRelative,
   runDir as runDirFor,
   runId as newRunId,
-} from "./evidence-paths-lib.mjs";
+} from "./evidence-paths-lib.ts";
 import {
   assertHostPortFree as hostAssertHostPortFree,
   childOutputTail,
@@ -56,30 +56,31 @@ import {
   stopHostChildren,
   terminateHostChild,
   waitFor as hostWaitFor,
-} from "./host-process-lib.mjs";
-import { startIdentityFixture } from "./identity-fixture-lib.mjs";
+} from "./host-process-lib.ts";
+import { startIdentityFixture } from "./identity-fixture-lib.ts";
+import { summarizeArmClasses } from "./local-contention-metrics-lib.ts";
+import {
+  summarizeClassHandoffSafety,
+  summarizeLendingEpisodes,
+} from "./local-contention-lending-lib.ts";
 import {
   criticalWindowDigest,
-  summarizeClassHandoffSafety,
-  summarizeArmClasses,
   summarizeDemandTransitions,
-  summarizeLendingEpisodes,
-} from "./local-contention-lib.mjs";
-import { assertLocalUpstream } from "./local-inference-lib.mjs";
+} from "./local-contention-timeline-lib.ts";
+import { assertLocalUpstream } from "./local-inference-lib.ts";
 import {
   summarizeLatchfloRestorationEpisodes,
   summarizeTyrRestoration,
   summarizeUnlentFloorGauges,
-} from "./restoration-enforceability-lib.mjs";
+} from "./restoration-evidence-lib.ts";
 import {
   assertDockerAvailable,
   ensureRuntimeImage,
   parseEnvFile,
-} from "./runtime-image-lib.mjs";
+} from "./runtime-image-lib.ts";
 import {
   VLLM_ARM_IDS,
   VLLM_ARMS,
-  VLLM_DEFAULT_POLICY_PROFILE,
   VLLM_ENDPOINT,
   VLLM_EVIDENCE_LIMITS,
   VLLM_METAL_EVIDENCE_LIMITS,
@@ -93,43 +94,52 @@ import {
   VLLM_WARMUP_REQUESTS_PER_CLASS,
   armOrderIsCounterbalanced,
   armOrderPlan,
-  compareVllmArms,
   parseMetalRuntimeProbeOutput,
-  parseNvidiaSmiRow,
-  parseMemorySysctl,
-  parsePmsetTherm,
-  parseProcessTreeSnapshot,
-  parseVmStat,
-  parsePrometheus,
-  snapshotVllmMetrics,
-  summarizeGpuTelemetry,
-  summarizeHostPressure,
-  summarizeProcessTelemetry,
-  summarizeManagedRecovery,
-  summarizeVllmTelemetry,
-  vllmAdmissionBoundaryCheck,
   vllmApiKeyArgument,
   vllmArm,
-  vllmArmDescription,
   vllmFixedOutputFields,
+  vllmWorkloadByProfile,
+  vllmWorkloadForBackend,
+} from "./vllm-contention-lib.ts";
+import {
+  VLLM_DEFAULT_POLICY_PROFILE,
+  vllmArmDescription,
   vllmNominalClassGrant,
   vllmPolicyForBackend,
   vllmPolicyProfileByName,
   vllmPoolDefinition,
   vllmGpuMemoryUtilizationForBackend,
   vllmSamplingForBackend,
-  vllmSeedProof,
   vllmSweepNameFor,
+} from "./vllm-policy-lib.ts";
+import {
+  parsePrometheus,
+  snapshotVllmMetrics,
+  summarizeVllmTelemetry,
+} from "./vllm-telemetry-lib.ts";
+import {
+  parseNvidiaSmiRow,
+  parseMemorySysctl,
+  parsePmsetTherm,
+  parseProcessTreeSnapshot,
+  parseVmStat,
+  summarizeGpuTelemetry,
+  summarizeHostPressure,
+  summarizeProcessTelemetry,
+} from "./vllm-host-telemetry-lib.ts";
+import { vllmSeedProof } from "./vllm-proof-lib.ts";
+import {
+  compareVllmArms,
+  summarizeManagedRecovery,
+  vllmAdmissionBoundaryCheck,
   vllmSweepProof,
-  vllmWorkloadByProfile,
-  vllmWorkloadForBackend,
-} from "./vllm-contention-lib.mjs";
+} from "./vllm-sweep-proof-lib.ts";
 
-import { AVAILABILITY_BURST, AVAILABILITY_MANAGED_INTERVAL_MS, AVAILABILITY_PROTOCOL, VALID_AVAILABILITY_STATUSES, availabilityProtocol, availabilityTrace, backendAvailabilityEpisode, availabilityDistribution, lendingReopenings } from "./backend-availability-lib.mjs";
-import { BURST_PROTOCOL, BURST_WORKLOAD, burstTrace, analyzeBurstTrial } from "./burst-recovery-lib.mjs";
-import { startBurstRuntime } from "./burst-runtime-lib.mjs";
-import { summarizeBorrowAccounting, correlateReturnEvidence } from "./vllm-reporting-lib.mjs";
-import { installRunCancellation, runCooperativeChild } from "./run-cancellation-lib.mjs";
+import { AVAILABILITY_BURST, AVAILABILITY_MANAGED_INTERVAL_MS, AVAILABILITY_PROTOCOL, VALID_AVAILABILITY_STATUSES, availabilityProtocol, availabilityTrace, backendAvailabilityEpisode, availabilityDistribution, lendingReopenings } from "./backend-availability-lib.ts";
+import { BURST_PROTOCOL, BURST_WORKLOAD, burstTrace, analyzeBurstTrial } from "./burst-recovery-lib.ts";
+import { startBurstRuntime } from "./burst-runtime-lib.ts";
+import { summarizeBorrowAccounting, correlateReturnEvidence } from "./vllm-reporting-lib.ts";
+import { installRunCancellation, runCooperativeChild } from "./run-cancellation-lib.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const execFileAsync = promisify(execFile);
@@ -1214,7 +1224,7 @@ function runLoadgen({ arm, seed, traceFile, outFile }) {
   cancellation.throwIfInterrupted();
   const target = `http://127.0.0.1:${arm.port}`;
   const diagnosticsFile = outFile.replace(/\.json$/u, ".loadgen.log");
-  const child = launchNode("loadgen", "load/loadgen.mjs", [
+  const child = launchNode("loadgen", "load/loadgen.ts", [
     ...(OPT.burstRecovery ? [`--burst-recovery-protocol=${BURST_PROTOCOL}`,
       `--burst-setup-readiness-url=${burstRuntime.readinessUrl}`] : []),
     `--targets=${target}`,

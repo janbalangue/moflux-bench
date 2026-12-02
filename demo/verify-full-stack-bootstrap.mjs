@@ -87,7 +87,7 @@ try {
     const child = spawn(
       process.execPath,
       [
-        path.join(ROOT, "demo", "run-demo.mjs"),
+        path.join(ROOT, "demo", "run-demo.ts"),
         "--only=baseline",
         "--skip-verify",
         "--phase-ms=1200",

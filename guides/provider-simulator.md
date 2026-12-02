@@ -1,6 +1,6 @@
 # The provider simulator
 
-`sim/provider-sim.mjs` models the constraint that actually bites a shared
+`sim/provider-sim.ts` models the constraint that actually bites a shared
 inference pool: **per-stream token rate falls as batch concurrency rises.**
 
 The curve is the Universal Scalability Law, chosen because it is a published

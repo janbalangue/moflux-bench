@@ -1,6 +1,6 @@
 # The load generator
 
-`load/loadgen.mjs` is **open-loop**. Arrivals follow a Poisson process on a
+`load/loadgen.ts` is **open-loop**. Arrivals follow a Poisson process on a
 timer and do not wait for completions. A fixed worker pool cannot generate more
 load than the system absorbs, so overload hides inside the generator instead of
 appearing in the numbers — that is coordinated omission, and it is the most

@@ -3,12 +3,37 @@ import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEWED_EVIDENCE, RUNS_DIRNAME, isReviewedEvidence } from "../demo/evidence-paths-lib.mjs";
-import { HEADROOM_PROFILES } from "../demo/capacity-lib.mjs";
-import { VLLM_METAL_POLICY, VLLM_NVIDIA_POLICY, VLLM_POLICY_PROFILES } from "../demo/vllm-contention-lib.mjs";
+import { REVIEWED_EVIDENCE, RUNS_DIRNAME, isReviewedEvidence } from "../demo/evidence-paths-lib.ts";
+import { HEADROOM_PROFILES } from "../demo/capacity-lib.ts";
+import { VLLM_METAL_POLICY, VLLM_NVIDIA_POLICY, VLLM_POLICY_PROFILES } from "../demo/vllm-policy-lib.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The load generator is one script and the libraries it was split into. The
+// source checks below read them as one text, wherever a line now lives.
+const LOADGEN_SOURCES = [
+  "load/loadgen.ts",
+  "load/loadgen-config-lib.ts",
+  "load/run-state-lib.ts",
+  "load/request-lib.ts",
+  "load/request-body-lib.ts",
+  "load/stream-lib.ts",
+  "load/admission-lib.ts",
+  "load/metrics-lib.ts",
+  "load/drain-lib.ts",
+  "load/summary-lib.ts",
+];
+// The provider simulator, split the same way.
+const PROVIDER_SIM_SOURCES = [
+  "sim/provider-sim.ts",
+  "sim/pool-lib.ts",
+  "sim/sampling-lib.ts",
+  "sim/sim-config-lib.ts",
+  "sim/sim-metrics-lib.ts",
+  "sim/usl-lib.ts",
+];
 const required = [
+  ...LOADGEN_SOURCES,
+  ...PROVIDER_SIM_SOURCES,
   "README.md",
   "LICENSE",
   "CHANGELOG.md",
@@ -17,33 +42,60 @@ const required = [
   "VERIFICATION.md",
   "results/CATALOG.md",
   "results/CORRECTIONS.md",
-  "scripts/evidence-catalog.mjs",
+  "scripts/evidence-catalog.ts",
   ".gitignore",
   ".github/workflows/ci.yml",
   "demo/moflux/.env.example",
   "demo/classes/compose.yaml",
   "demo/classes/tyr-r1.yaml",
   "demo/TENANT-FAIRNESS.md",
-  "demo/membership.mjs",
+  "demo/membership.ts",
   "demo/membership/compose.yaml",
-  "demo/openai-live.mjs",
-  "demo/openai-overload.mjs",
-  "demo/openai-overload-lib.mjs",
-  "demo/verify-openai-overload.mjs",
+  "demo/openai-live.ts",
+  "demo/openai-live-lib.ts",
+  "demo/openai-overload.ts",
+  "demo/openai-overload-lib.ts",
+  "demo/openai-overload-provider-lib.ts",
+  "demo/openai-overload-recovery-lib.ts",
+  "demo/openai-overload-calibration-lib.ts",
+  "demo/openai-overload-burst-lib.ts",
+  "demo/openai-overload-compare-lib.ts",
+  "demo/openai-overload-stack-lib.ts",
+  "demo/openai-overload-sweep-lib.ts",
+  "demo/verify-openai-overload.ts",
   "demo/openai/compose.yaml",
   "demo/openai/compose-overload.yaml",
   "demo/openai/tyr.yaml",
   "demo/ollama/compose.yaml",
   "demo/ollama/tyr.yaml",
-  "demo/local-inference.mjs",
-  "demo/local-inference-lib.mjs",
-  "demo/verify-local-inference.mjs",
+  "demo/local-inference.ts",
+  "demo/local-inference-lib.ts",
+  "demo/verify-local-inference.ts",
   "demo/ollama/compose-contention.yaml",
   "demo/ollama/tyr-static.yaml",
   "demo/ollama/tyr-moflux.yaml",
-  "demo/local-contention.mjs",
-  "demo/local-contention-lib.mjs",
-  "demo/verify-local-contention.mjs",
+  "demo/local-contention.ts",
+  "demo/local-contention-control-lib.ts",
+  "demo/local-contention-sampling-lib.ts",
+  "demo/local-contention-warmup-lib.ts",
+  "demo/local-contention-run-lib.ts",
+  "demo/local-contention-summary-lib.ts",
+  "demo/local-contention-lib.ts",
+  "demo/local-contention-policy-lib.ts",
+  "demo/local-contention-metrics-lib.ts",
+  "demo/local-contention-demand-lib.ts",
+  "demo/local-contention-invariants-lib.ts",
+  "demo/local-contention-lending-lib.ts",
+  "demo/local-contention-timeline-lib.ts",
+  "demo/local-contention-proof-lib.ts",
+  "demo/local-contention-sweep-proof-lib.ts",
+  "demo/verify-local-contention.ts",
+  "demo/verify-local-contention-capacity.ts",
+  "demo/verify-local-contention-lending.ts",
+  "demo/verify-local-contention-handoff.ts",
+  "demo/verify-local-contention-metrics.ts",
+  "demo/verify-local-contention-proof.ts",
+  "demo/verify-local-contention-runner.ts",
   "demo/LOCAL-CONTENTION.md",
   "demo/vllm/compose.yaml",
   "demo/vllm/compose-metal.yaml",
@@ -52,35 +104,44 @@ const required = [
   "demo/vllm/tyr-static-metal.yaml",
   "demo/vllm/tyr-moflux-metal.yaml",
   "demo/vllm-contention.mjs",
-  "demo/vllm-contention-lib.mjs",
-  "demo/verify-vllm-contention.mjs",
+  "demo/vllm-contention-lib.ts",
+  "demo/vllm-policy-lib.ts",
+  "demo/vllm-telemetry-lib.ts",
+  "demo/vllm-host-telemetry-lib.ts",
+  "demo/vllm-proof-lib.ts",
+  "demo/vllm-sweep-proof-lib.ts",
+  "demo/verify-vllm-contention.ts",
+  "demo/verify-vllm-contention-proof.ts",
+  "demo/verify-vllm-contention-profiles.ts",
+  "demo/verify-vllm-contention-runner.ts",
   "demo/VLLM-CONTENTION.md",
   "demo/BACKEND-AVAILABILITY.md",
-  "demo/backend-availability-lib.mjs",
+  "demo/backend-availability-lib.ts",
   "demo/backend-probe/sitecustomize.py",
-  "demo/verify-backend-availability.mjs",
+  "demo/verify-backend-availability.ts",
   "demo/ADMISSION-BOUNDARY.md",
-  "demo/admission-boundary-lib.mjs",
-  "demo/admission-boundary-analysis.mjs",
-  "demo/verify-admission-boundary.mjs",
+  "demo/admission-boundary-lib.ts",
+  "demo/admission-boundary-analysis.ts",
+  "demo/verify-admission-boundary.ts",
   "demo/BURST-RECOVERY.md",
-  "demo/burst-recovery-lib.mjs",
-  "demo/burst-recovery-diagnostics-lib.mjs",
-  "demo/burst-recovery-run-lib.mjs",
-  "demo/burst-recovery.mjs",
-  "demo/burst-recovery-analysis.mjs",
-  "demo/verify-burst-recovery.mjs",
-  "demo/burst-clock-lib.mjs",
-  "demo/burst-clock-probe.mjs",
-  "demo/burst-host-preflight-lib.mjs",
-  "demo/burst-runtime-lib.mjs",
-  "demo/burst-v4-analysis-lib.mjs",
-  "demo/verify-burst-clock.mjs",
-  "demo/verify-burst-host-preflight.mjs",
-  "load/burst-replay-lib.mjs",
-  "load/verify-burst-replay.mjs",
-  "demo/run-cancellation-lib.mjs",
-  "demo/verify-run-cancellation.mjs",
+  "demo/burst-recovery-lib.ts",
+  "demo/burst-recovery-diagnostics-lib.ts",
+  "demo/burst-recovery-run-lib.ts",
+  "demo/burst-recovery.ts",
+  "demo/burst-recovery-analysis.ts",
+  "demo/verify-burst-recovery.ts",
+  "demo/verify-burst-recovery-fixtures.ts",
+  "demo/burst-clock-lib.ts",
+  "demo/burst-clock-probe.ts",
+  "demo/burst-host-preflight-lib.ts",
+  "demo/burst-runtime-lib.ts",
+  "demo/burst-v4-analysis-lib.ts",
+  "demo/verify-burst-clock.ts",
+  "demo/verify-burst-host-preflight.ts",
+  "load/burst-replay-lib.ts",
+  "load/verify-burst-replay.ts",
+  "demo/run-cancellation-lib.ts",
+  "demo/verify-run-cancellation.ts",
 ];
 const ignoredDirectories = new Set([".git", "node_modules", "coverage", ".tmp", "tmp"]);
 const forbiddenNames = new Set([".DS_Store", "Thumbs.db"]);
@@ -140,7 +201,7 @@ for (const { full, rel } of files) {
     findings.push(`${rel}: credential-container extension is not allowed`);
   }
   // Approved paths come from the same declaration the runtime guards use, so
-  // this check and demo/evidence-paths-lib.mjs can never drift apart.
+  // this check and demo/evidence-paths-lib.ts can never drift apart.
   const isPublishedResultJson = rel.endsWith(".json") && isReviewedEvidence(rel);
   const isPublishedResultJsonl = rel.endsWith(".jsonl") && isReviewedEvidence(rel);
   const isGeneratedRun = rel.startsWith(`results/${RUNS_DIRNAME}/`);
@@ -235,7 +296,16 @@ for (const expected of [
 ]) {
   if (!vllmRunner.includes(expected)) findings.push(`demo/vllm-contention.mjs: missing ${expected}`);
 }
-const vllmLibrary = readFileSync(path.join(ROOT, "demo/vllm-contention-lib.mjs"), "utf8");
+// The vLLM experiment's configuration, policy, telemetry and proofs.
+const VLLM_LIBRARY_SOURCES = [
+  "demo/vllm-contention-lib.ts",
+  "demo/vllm-policy-lib.ts",
+  "demo/vllm-telemetry-lib.ts",
+  "demo/vllm-host-telemetry-lib.ts",
+  "demo/vllm-proof-lib.ts",
+  "demo/vllm-sweep-proof-lib.ts",
+];
+const vllmLibrary = VLLM_LIBRARY_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 for (const expected of [
   'profile: "nvidia-decode-heavy-v1"',
   'profile: "metal-balanced-v1"',
@@ -249,7 +319,7 @@ for (const expected of [
   "maxSwapoutMiBPerArm: 256",
 ]) {
   if (!vllmLibrary.includes(expected)) {
-    findings.push(`demo/vllm-contention-lib.mjs: missing ${expected}`);
+    findings.push(`demo/vllm-contention-lib.ts and its libraries: missing ${expected}`);
   }
 }
 for (const name of ["LATCHFLO_ADMIN_TOKEN", "LATCHFLO_AGENT_BOOTSTRAP_TOKEN", "TYR_ROUTING_SECRET"]) {
@@ -335,7 +405,15 @@ for (let replica = 1; replica <= 4; replica += 1) {
     findings.push(`${rel}: routing instance ID is missing`);
   }
 }
-const tenantRunner = readFileSync(path.join(ROOT, "demo/tenant-fairness.mjs"), "utf8");
+// The runner and the four libraries its code was split into, read as one text.
+const TENANT_RUNNER_SOURCES = [
+  "demo/tenant-fairness.ts",
+  "demo/tenant-fairness-prerequisites-lib.ts",
+  "demo/tenant-fairness-fleet-lib.ts",
+  "demo/tenant-fairness-observation-lib.ts",
+  "demo/tenant-fairness-run-lib.ts",
+];
+const tenantRunner = TENANT_RUNNER_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 for (const required of [
   'tenantPoolDefinition("sim-shared"',
   'tenantPoolDefinition("sim-ceilings"',
@@ -353,7 +431,7 @@ for (const required of [
   "restorationEnforceabilityVerdict",
   "validateAdmissionClassGrantSet",
 ]) {
-  if (!tenantRunner.includes(required)) findings.push(`demo/tenant-fairness.mjs: missing ${required}`);
+  if (!tenantRunner.includes(required)) findings.push(`demo/tenant-fairness.ts and its libraries: missing ${required}`);
 }
 for (const required of [
   "validateNoisyRequestFitsEveryGrant",
@@ -370,9 +448,12 @@ for (const required of [
   "/v1/grants?pool=sim-adaptive&limit=1000",
   "adaptive noisy floor",
 ]) {
-  if (!tenantRunner.includes(required)) findings.push(`demo/tenant-fairness.mjs: missing ${required}`);
+  if (!tenantRunner.includes(required)) findings.push(`demo/tenant-fairness.ts and its libraries: missing ${required}`);
 }
-const tenantProof = readFileSync(path.join(ROOT, "demo/tenant-fairness-lib.mjs"), "utf8");
+// The tenant-fairness library is two files: the policy and proof, and the
+// controller evidence the proof asks for.
+const TENANT_FAIRNESS_SOURCES = ["demo/tenant-fairness-lib.ts", "demo/tenant-fairness-evidence-lib.ts"];
+const tenantProof = TENANT_FAIRNESS_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 for (const required of [
   "globalProtectedConcurrent",
   "globalProtectedInFlightTokens",
@@ -388,13 +469,13 @@ for (const required of [
   "grantTtlMs: 240_000",
   "restorationObserveTimeoutMs: 15_000",
 ]) {
-  if (!tenantProof.includes(required)) findings.push(`demo/tenant-fairness-lib.mjs: missing ${required}`);
+  if (!tenantProof.includes(required)) findings.push(`${TENANT_FAIRNESS_SOURCES.join(" and ")}: missing ${required}`);
 }
-const loadgen = readFileSync(path.join(ROOT, "load/loadgen.mjs"), "utf8");
+const loadgen = LOADGEN_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 if (!loadgen.includes('interactiveIdentityToken: interactiveIdentityToken ? "provided" : ""') ||
     !loadgen.includes('"x-tyr-identity-token"') ||
     !loadgen.includes("admissionClassResponses")) {
-  findings.push("load/loadgen.mjs: identity attribution or token redaction is missing");
+  findings.push("load/loadgen.ts and its libraries: identity attribution or token redaction is missing");
 }
 for (const required of [
   'fixedOutputMinTokens: bool("fixed-output-min-tokens", true)',
@@ -404,14 +485,14 @@ for (const required of [
   "requestErrorSnapshots",
 ]) {
   if (!loadgen.includes(required)) {
-    findings.push(`load/loadgen.mjs: fail-closed OpenAI stream handling is missing ${required}`);
+    findings.push(`load/loadgen.ts and its libraries: fail-closed OpenAI stream handling is missing ${required}`);
   }
 }
 
 if (!loadgen.includes("firstResponseHeadersAtMs") ||
     !loadgen.includes("responseHeadersGapMs") ||
     loadgen.includes("Admission-layer wait only: first attempt until the first 2xx response")) {
-  findings.push("load/loadgen.mjs: client 2xx timing must be labelled as response-header timing");
+  findings.push("load/loadgen.ts and its libraries: client 2xx timing must be labelled as response-header timing");
 }
 for (const required of [
   "localRejectSnapshots",
@@ -421,16 +502,18 @@ for (const required of [
   "rejectionDetail",
 ]) {
   if (!loadgen.includes(required)) {
-    findings.push(`load/loadgen.mjs: full rejection evidence is missing ${required}`);
+    findings.push(`load/loadgen.ts and its libraries: full rejection evidence is missing ${required}`);
   }
 }
-const providerSim = readFileSync(path.join(ROOT, "sim/provider-sim.mjs"), "utf8");
+const providerSim = PROVIDER_SIM_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 if (!providerSim.includes("firstRequestReceivedAtEpochMsByModel") ||
     !providerSim.includes("receivedByModel") ||
     !providerSim.includes("resetCounters")) {
-  findings.push("sim/provider-sim.mjs: model-scoped provider dispatch timing is missing");
+  findings.push("sim/provider-sim.ts and its libraries: model-scoped provider dispatch timing is missing");
 }
-const lendingEvidence = readFileSync(path.join(ROOT, "demo/lending-evidence-lib.mjs"), "utf8");
+// The lending summary, and the handoff readings it is assembled from.
+const LENDING_EVIDENCE_SOURCES = ["demo/lending-evidence-lib.ts", "demo/handoff-evidence-lib.ts"];
+const lendingEvidence = LENDING_EVIDENCE_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 for (const required of [
   "firstBatchAdmissionWindow",
   "commitToFirstBatchAdmissionMinMs",
@@ -442,12 +525,12 @@ for (const required of [
   "firstBatchResponseHeadersAt",
 ]) {
   if (!lendingEvidence.includes(required)) {
-    findings.push(`demo/lending-evidence-lib.mjs: missing corrected admission evidence ${required}`);
+    findings.push(`demo/lending-evidence-lib.ts: missing corrected admission evidence ${required}`);
   }
 }
 
 
-const admissionProvenance = readFileSync(path.join(ROOT, "demo/admission-provenance-lib.mjs"), "utf8");
+const admissionProvenance = readFileSync(path.join(ROOT, "demo/admission-provenance-lib.ts"), "utf8");
 for (const required of [
   "tyr.admission-provenance.v1",
   "nextSequence",
@@ -457,7 +540,7 @@ for (const required of [
   "proven_before_commit_by_predecessor_grant",
 ]) {
   if (!admissionProvenance.includes(required)) {
-    findings.push(`demo/admission-provenance-lib.mjs: missing exact provenance evidence ${required}`);
+    findings.push(`demo/admission-provenance-lib.ts: missing exact provenance evidence ${required}`);
   }
 }
 const presenter023 = readFileSync(path.join(ROOT, "demo/present.mjs"), "utf8");
@@ -484,7 +567,7 @@ if (JSON.stringify(HEADROOM_PROFILES["adaptive-headroom-28-4"]) !== JSON.stringi
   maxDemandingConcurrentLend: 2,
   maxDemandingTokenLend: 10_000,
 })) {
-  findings.push("demo/capacity-lib.mjs: adaptive-headroom-28-4 must keep its published 4/4000/3000/2/10000 headroom policy");
+  findings.push("demo/capacity-lib.ts: adaptive-headroom-28-4 must keep its published 4/4000/3000/2/10000 headroom policy");
 }
 // Published vLLM evidence ran with a one-slot reserve; a reserve change needs a new profile name.
 if (
@@ -493,7 +576,7 @@ if (
   [VLLM_NVIDIA_POLICY, VLLM_METAL_POLICY].some((policy) =>
     policy.profile !== "unlent-concurrency-1" || policy.unlentProtectedConcurrent.interactive !== 1)
 ) {
-  findings.push("demo/vllm-contention-lib.mjs: the default vLLM policies must keep the published one-slot unlent reserve");
+  findings.push("demo/vllm-policy-lib.ts: the default vLLM policies must keep the published one-slot unlent reserve");
 }
 if (
   JSON.stringify(VLLM_POLICY_PROFILES["unlent-concurrency-2"]) !== JSON.stringify({
@@ -502,7 +585,7 @@ if (
     sweepSuffix: "-unlent-concurrency-2",
   })
 ) {
-  findings.push("demo/vllm-contention-lib.mjs: unlent-concurrency-2 must keep its two-slot reserve, workload and corpus");
+  findings.push("demo/vllm-policy-lib.ts: unlent-concurrency-2 must keep its two-slot reserve, workload and corpus");
 }
 // Preregistered in demo/ADMISSION-BOUNDARY.md; a different boundary needs a new profile name.
 if (
@@ -513,103 +596,106 @@ if (
     sweepSuffix: "-admission-8-unlent-2",
   })
 ) {
-  findings.push("demo/vllm-contention-lib.mjs: admission-8-unlent-2 must keep its preregistered boundary, reserve, workload and corpus");
+  findings.push("demo/vllm-policy-lib.ts: admission-8-unlent-2 must keep its preregistered boundary, reserve, workload and corpus");
 }
 
-if (pkg.scripts?.demo !== "node demo/seed-sweep.mjs --seeds=1-5 --pause-ms=0 --provider-api=anthropic" ||
+if (pkg.scripts?.demo !== "node demo/seed-sweep.ts --seeds=1-5 --pause-ms=0 --provider-api=anthropic" ||
     pkg.scripts?.predemo !== "npm run demo:prepare" ||
-    pkg.scripts?.["demo:record"] !== "node demo/seed-sweep.mjs --seeds=1-5 --step") {
+    pkg.scripts?.["demo:record"] !== "node demo/seed-sweep.ts --seeds=1-5 --step") {
   findings.push("package.json: npm run demo must remain automatic and demo:record must retain the step-through path");
 }
-if (!pkg.scripts?.verify?.includes("scripts/verify.mjs")) {
+if (!pkg.scripts?.verify?.includes("scripts/verify.ts")) {
   findings.push("package.json: verify must use the bounded verification runner");
 }
 if (!pkg.scripts?.["demo:progressive"]?.includes("--provider-api=anthropic") ||
-    pkg.scripts?.["demo:openai"] !== "node demo/openai-live.mjs" ||
-    pkg.scripts?.["demo:openai:responses"] !== "node demo/openai-live.mjs --openai-api=responses" ||
-    pkg.scripts?.["demo:openai:chat"] !== "node demo/openai-live.mjs --openai-api=chat-completions" ||
-    pkg.scripts?.["verify:openai:responses:sim"] !== "node sim/verify-openai-responses.mjs" ||
-    pkg.scripts?.["demo:openai:overload"] !== "node demo/openai-overload.mjs --mode=compare" ||
-    pkg.scripts?.["demo:openai:overload:dry-run"] !== "node demo/openai-overload.mjs --mode=compare --dry-run" ||
-    pkg.scripts?.["demo:openai:overload:calibrate"] !== "node demo/openai-overload.mjs --mode=calibrate" ||
-    pkg.scripts?.["demo:openai:overload:sweep"] !== "node demo/openai-overload-sweep.mjs" ||
-    pkg.scripts?.["demo:openai:overload:sweep:dry-run"] !== "node demo/openai-overload-sweep.mjs --dry-run" ||
-    pkg.scripts?.["verify:openai:overload:sweep"] !== "node demo/verify-openai-overload-sweep.mjs" ||
+    pkg.scripts?.["demo:openai"] !== "node demo/openai-live.ts" ||
+    pkg.scripts?.["demo:openai:responses"] !== "node demo/openai-live.ts --openai-api=responses" ||
+    pkg.scripts?.["demo:openai:chat"] !== "node demo/openai-live.ts --openai-api=chat-completions" ||
+    pkg.scripts?.["verify:openai:responses:sim"] !== "node sim/verify-openai-responses.ts" ||
+    pkg.scripts?.["demo:openai:overload"] !== "node demo/openai-overload.ts --mode=compare" ||
+    pkg.scripts?.["demo:openai:overload:dry-run"] !== "node demo/openai-overload.ts --mode=compare --dry-run" ||
+    pkg.scripts?.["demo:openai:overload:calibrate"] !== "node demo/openai-overload.ts --mode=calibrate" ||
+    pkg.scripts?.["demo:openai:overload:sweep"] !== "node demo/openai-overload-sweep.ts" ||
+    pkg.scripts?.["demo:openai:overload:sweep:dry-run"] !== "node demo/openai-overload-sweep.ts --dry-run" ||
+    pkg.scripts?.["verify:openai:overload:sweep"] !== "node demo/verify-openai-overload-sweep.ts" ||
     !pkg.scripts?.["demo:openai:sim"]?.includes("--provider-api=openai") ||
-    pkg.scripts?.["demo:membership"] !== "node demo/membership.mjs") {
+    pkg.scripts?.["demo:membership"] !== "node demo/membership.ts") {
   findings.push("package.json: progressive, live OpenAI, simulator OpenAI, and membership demo commands are required");
 }
-if (pkg.scripts?.["demo:local"] !== "node demo/local-inference.mjs" ||
-    pkg.scripts?.["demo:local:dry-run"] !== "node demo/local-inference.mjs --dry-run" ||
-    pkg.scripts?.["verify:local"] !== "node demo/verify-local-inference.mjs") {
+if (pkg.scripts?.["demo:local"] !== "node demo/local-inference.ts" ||
+    pkg.scripts?.["demo:local:dry-run"] !== "node demo/local-inference.ts --dry-run" ||
+    pkg.scripts?.["verify:local"] !== "node demo/verify-local-inference.ts") {
   findings.push("package.json: the local inference benchmark commands are required");
 }
 // The 0.33.0 contention benchmark. The publication command must keep both the
 // five-seed default and --require-proof: a single seed is not evidence, and a
 // sweep whose acceptance gate is optional is a demonstration.
 const contentionScript = pkg.scripts?.["demo:local:contention"] ?? "";
-for (const required of ["demo/local-contention.mjs", "--seeds=1-5", "--require-proof"]) {
+for (const required of ["demo/local-contention.ts", "--seeds=1-5", "--require-proof"]) {
   if (!contentionScript.includes(required)) {
     findings.push(`package.json: demo:local:contention is missing ${required}`);
   }
 }
-if (pkg.scripts?.["demo:local:contention:dry-run"] !== "node demo/local-contention.mjs --dry-run" ||
-    pkg.scripts?.["demo:local:contention:doctor"] !== "node demo/local-contention.mjs --doctor" ||
-    !pkg.scripts?.["demo:local:contention:single"]?.includes("demo/local-contention.mjs") ||
-    pkg.scripts?.["verify:local:contention"] !== "node demo/verify-local-contention.mjs") {
+if (pkg.scripts?.["demo:local:contention:dry-run"] !== "node demo/local-contention.ts --dry-run" ||
+    pkg.scripts?.["demo:local:contention:doctor"] !== "node demo/local-contention.ts --doctor" ||
+    !pkg.scripts?.["demo:local:contention:single"]?.includes("demo/local-contention.ts") ||
+    pkg.scripts?.["verify:local:contention"] !== "node demo/verify-local-contention.ts") {
   findings.push("package.json: the local contention dry-run, doctor, single-seed and verify commands are required");
 }
 const unlentContentionScript = pkg.scripts?.["demo:local:contention:unlent"] ?? "";
-for (const required of ["demo/local-contention-unlent.mjs", "--seeds=1-5", "--require-proof"]) {
+for (const required of ["demo/local-contention-unlent.ts", "--seeds=1-5", "--require-proof"]) {
   if (!unlentContentionScript.includes(required)) {
     findings.push(`package.json: demo:local:contention:unlent is missing ${required}`);
   }
 }
 if (
   pkg.scripts?.["demo:local:contention:unlent:dry-run"] !==
-    "node demo/local-contention-unlent.mjs --dry-run" ||
+    "node demo/local-contention-unlent.ts --dry-run" ||
   !pkg.scripts?.["demo:local:contention:unlent:single"]?.includes(
-    "demo/local-contention-unlent.mjs",
+    "demo/local-contention-unlent.ts",
   ) ||
   pkg.scripts?.["verify:local:contention:unlent"] !==
-    "node demo/verify-local-contention-unlent.mjs"
+    "node demo/verify-local-contention-unlent.ts"
 ) {
   findings.push(
     "package.json: the unlent-concurrency contention dry-run, single-seed and verify commands are required",
   );
 }
-if (pkg.version !== "0.54.0") {
-  findings.push("package.json: the current benchmark release must be version 0.54.0");
+if (pkg.version !== "0.55.0") {
+  findings.push("package.json: the current benchmark release must be version 0.55.0");
 }
 // Latchflo 0.17.0 still failed closed at lending transitions; the vLLM
 // experiment's grant-continuity gate needs 0.17.1.
-const envLibSource = readFileSync(path.join(ROOT, "demo/env-lib.mjs"), "utf8");
+const envLibSource = readFileSync(path.join(ROOT, "demo/env-lib.ts"), "utf8");
 if (!envLibSource.includes('VLLM_LATCHFLO_VERSION = "0.20.1"')) {
-  findings.push("demo/env-lib.mjs: the vLLM experiment must pin Latchflo 0.20.1");
+  findings.push("demo/env-lib.ts: the vLLM experiment must pin Latchflo 0.20.1");
 }
 // Tyr 0.31.0 names the transport cause of a 502, which the 0.38.0 diagnostics read.
 if (!envLibSource.includes('VLLM_TYR_VERSION = "0.35.0"')) {
-  findings.push("demo/env-lib.mjs: the vLLM experiment must pin Tyr 0.35.0");
+  findings.push("demo/env-lib.ts: the vLLM experiment must pin Tyr 0.35.0");
 }
 if (
   !pkg.scripts?.["demo:restoration"]?.includes("--restoration-ladder") ||
-  pkg.scripts?.["verify:restoration"] !== "node demo/verify-restoration-enforceability.mjs"
+  pkg.scripts?.["verify:restoration"] !== "node demo/verify-restoration-enforceability.ts"
 ) {
   findings.push("package.json: the restoration-enforceability ladder commands are required");
 }
 // The analysis is what keeps an enforceability claim tied to its evidence and
 // its bill; shipping the arms without it would leave the claim unchecked.
 for (const [rel, required] of [
-  ["demo/restoration-contract-lib.mjs", ["lease_safe_handoff", "unlent_floor", "deadline_abandonment"]],
-  ["demo/restoration-enforceability-lib.mjs", ["not-claimed", "unverified", "silentTruncationRate"]],
-  ["load/loadgen.mjs", ["borrowedDeadlineAbandoned", "borrowed_admission_deadline"]],
+  ["demo/restoration-contract-lib.ts", ["lease_safe_handoff", "unlent_floor", "deadline_abandonment"]],
+  ["demo/restoration-enforceability-lib.ts", ["not-claimed", "unverified", "silentTruncationRate"]],
+  ["demo/restoration-evidence-lib.ts", ["unverified", "abort_signal", "deadline_abandonment"]],
+  ["load/admission-lib.ts", ["borrowedDeadlineAbandoned", "borrowed_admission_deadline"]],
 ]) {
   const source = readFileSync(path.join(ROOT, rel), "utf8");
   for (const token of required) {
     if (!source.includes(token)) findings.push(`${rel}: missing ${token}`);
   }
 }
-const openaiLive = readFileSync(path.join(ROOT, "demo/openai-live.mjs"), "utf8");
+// The live comparison's script, and the functions that were split out of it.
+const OPENAI_LIVE_SOURCES = ["demo/openai-live.ts", "demo/openai-live-lib.ts"];
+const openaiLive = OPENAI_LIVE_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 for (const required of [
   'DEFAULT_MODEL = "gpt-5.6-luna"',
   'DEFAULT_MAX_USD = 0.01',
@@ -621,9 +707,19 @@ for (const required of [
   'conservative worst-case cost',
   'usage',
 ]) {
-  if (!openaiLive.includes(required)) findings.push(`demo/openai-live.mjs: missing budget/safety contract ${required}`);
+  if (!openaiLive.includes(required)) findings.push(`demo/openai-live.ts: missing budget/safety contract ${required}`);
 }
-const openaiOverload = readFileSync(path.join(ROOT, "demo/openai-overload.mjs"), "utf8");
+// The runner and the libraries its code was split into, read as one text.
+const OPENAI_OVERLOAD_SOURCES = [
+  "demo/openai-overload.ts",
+  "demo/openai-overload-provider-lib.ts",
+  "demo/openai-overload-recovery-lib.ts",
+  "demo/openai-overload-calibration-lib.ts",
+  "demo/openai-overload-burst-lib.ts",
+  "demo/openai-overload-compare-lib.ts",
+  "demo/openai-overload-stack-lib.ts",
+];
+const openaiOverload = OPENAI_OVERLOAD_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 for (const required of [
   "OPENAI_API_KEY",
   "conservative worst-case cost",
@@ -636,7 +732,7 @@ for (const required of [
   "rate_limit_headroom",
   "provider_non_overload_failure",
 ]) {
-  if (!openaiOverload.includes(required)) findings.push(`demo/openai-overload.mjs: missing overload evidence/safety contract ${required}`);
+  if (!openaiOverload.includes(required)) findings.push(`demo/openai-overload.ts and its libraries: missing overload evidence/safety contract ${required}`);
 }
 for (const rel of [
   "demo/openai/compose.yaml",
@@ -660,23 +756,23 @@ if (!/baseUrl:\s*http:\/\/ollama:11434\s*$/m.test(ollamaTyr)) {
 if (/api\.openai\.com|api\.anthropic\.com/.test(ollamaTyr)) {
   findings.push("demo/ollama/tyr.yaml: a hosted provider must not be reachable from the unmetered local stack");
 }
-const verifyRunnerNewDemos = readFileSync(path.join(ROOT, "scripts/verify.mjs"), "utf8");
-for (const required of ["sim/verify-openai-responses.mjs", "demo/verify-membership.mjs", "demo/verify-openai-live.mjs", "demo/verify-openai-overload.mjs", "demo/verify-local-inference.mjs"]) {
-  if (!verifyRunnerNewDemos.includes(required)) findings.push(`scripts/verify.mjs: missing ${required}`);
+const verifyRunnerNewDemos = readFileSync(path.join(ROOT, "scripts/verify.ts"), "utf8");
+for (const required of ["sim/verify-openai-responses.ts", "demo/verify-membership.ts", "demo/verify-openai-live.ts", "demo/verify-openai-overload.ts", "demo/verify-local-inference.ts"]) {
+  if (!verifyRunnerNewDemos.includes(required)) findings.push(`scripts/verify.ts: missing ${required}`);
 }
 
 // The locality guard is to the local benchmark what the spend guard is to the
 // OpenAI one: the single thing standing between it and an unguarded paid run.
 // It must stay present, non-overridable, and enforced on both upstreams.
 for (const [rel, required] of [
-  ["demo/local-inference-lib.mjs", [
+  ["demo/local-inference-lib.ts", [
     "assertLocalUpstream",
     "isLocalHostname",
     "not a local address",
     "buildLocalChatBody",
     "max_tokens",
   ]],
-  ["demo/local-inference.mjs", [
+  ["demo/local-inference.ts", [
     'assertLocalUpstream(directUrl, "--direct-url")',
     'assertLocalUpstream(mofluxUrl, "--moflux-url")',
     "meteredProviderReachable",
@@ -691,24 +787,45 @@ for (const [rel, required] of [
     if (!source.includes(token)) findings.push(`${rel}: missing local-inference safety contract ${token}`);
   }
 }
-const localInference = readFileSync(path.join(ROOT, "demo/local-inference.mjs"), "utf8");
+const localInference = readFileSync(path.join(ROOT, "demo/local-inference.ts"), "utf8");
 if (/allow-nonlocal|allow-remote|skip-locality|force-upstream/.test(localInference)) {
-  findings.push("demo/local-inference.mjs: the locality guard must not be overridable by a flag");
+  findings.push("demo/local-inference.ts: the locality guard must not be overridable by a flag");
 }
 if (localInference.includes("OPENAI_API_KEY")) {
-  findings.push("demo/local-inference.mjs: an unmetered local benchmark must not read a provider credential");
+  findings.push("demo/local-inference.ts: an unmetered local benchmark must not read a provider credential");
 }
 
 // The contention benchmark's guard is strictly stronger than the compatibility
 // one's: its arm endpoints come from constants, so there is no endpoint flag to
 // override in the first place. That property is the thing being protected here.
-const localContention = readFileSync(path.join(ROOT, "demo/local-contention.mjs"), "utf8");
-const localContentionLib = readFileSync(path.join(ROOT, "demo/local-contention-lib.mjs"), "utf8");
+// The runner and the libraries its code was split into, read as one text.
+const LOCAL_CONTENTION_RUNNER_SOURCES = [
+  "demo/local-contention.ts",
+  "demo/local-contention-control-lib.ts",
+  "demo/local-contention-sampling-lib.ts",
+  "demo/local-contention-warmup-lib.ts",
+  "demo/local-contention-run-lib.ts",
+  "demo/local-contention-summary-lib.ts",
+];
+const localContention = LOCAL_CONTENTION_RUNNER_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
+// The contention benchmark's configuration, policy, analysis and proofs.
+const LOCAL_CONTENTION_SOURCES = [
+  "demo/local-contention-lib.ts",
+  "demo/local-contention-policy-lib.ts",
+  "demo/local-contention-metrics-lib.ts",
+  "demo/local-contention-demand-lib.ts",
+  "demo/local-contention-invariants-lib.ts",
+  "demo/local-contention-lending-lib.ts",
+  "demo/local-contention-timeline-lib.ts",
+  "demo/local-contention-proof-lib.ts",
+  "demo/local-contention-sweep-proof-lib.ts",
+];
+const localContentionLib = LOCAL_CONTENTION_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 if (/allow-nonlocal|allow-remote|skip-locality|force-upstream|--direct-url|--moflux-url|--ollama-url/.test(localContention)) {
-  findings.push("demo/local-contention.mjs: arm endpoints are constants and must stay unoverridable");
+  findings.push("demo/local-contention.ts and its libraries: arm endpoints are constants and must stay unoverridable");
 }
 if (localContention.includes("OPENAI_API_KEY") || localContention.includes("ANTHROPIC_API_KEY")) {
-  findings.push("demo/local-contention.mjs: an unmetered local benchmark must not read a provider credential");
+  findings.push("demo/local-contention.ts and its libraries: an unmetered local benchmark must not read a provider credential");
 }
 for (const required of [
   "assertLocalUpstream",
@@ -719,7 +836,7 @@ for (const required of [
   "evidenceLimits",
 ]) {
   if (!localContention.includes(required)) {
-    findings.push(`demo/local-contention.mjs: missing local-contention safety/evidence contract ${required}`);
+    findings.push(`demo/local-contention.ts and its libraries: missing local-contention safety/evidence contract ${required}`);
   }
 }
 // The claim boundary has to ship with the code, not only with the prose. These
@@ -753,37 +870,38 @@ for (const required of [
   "unlentProtectedConcurrent",
 ]) {
   if (!localContentionLib.includes(required)) {
-    findings.push(`demo/local-contention-lib.mjs: missing evidence contract ${required}`);
+    findings.push(`demo/local-contention-lib.ts and its libraries: missing evidence contract ${required}`);
   }
 }
 // Missing is not zero. A percentile over an empty bucket must be null, or a
 // window in which every request was rejected reads as the fastest in the run.
-const loadgenSource = readFileSync(path.join(ROOT, "load/loadgen.mjs"), "utf8");
-if (!/function percentile\([^)]*\)\s*\{[^}]*return null;/s.test(loadgenSource)) {
+const loadgenSource = loadgen;
+// `[^{]*` steps over the function's return type.
+if (!/function percentile\([^)]*\)[^{]*\{[^}]*return null;/s.test(loadgenSource)) {
   findings.push(
-    "load/loadgen.mjs: percentile must return null for an empty distribution, not 0",
+    "load/summary-lib.ts: percentile must return null for an empty distribution, not 0",
   );
 }
 // A warm-up failure has to be diagnosable, and a summary has to stay publishable.
-const identityLib = readFileSync(path.join(ROOT, "demo/identity-fixture-lib.mjs"), "utf8");
+const identityLib = readFileSync(path.join(ROOT, "demo/identity-fixture-lib.ts"), "utf8");
 for (const required of ["IDENTITY_TOKEN_TTL_SECONDS", "IDENTITY_REFRESH_SKEW_SECONDS", "tokenFingerprint", "credentialState"]) {
   if (!identityLib.includes(required)) {
-    findings.push(`demo/identity-fixture-lib.mjs: missing credential-lifetime contract ${required}`);
+    findings.push(`demo/identity-fixture-lib.ts: missing credential-lifetime contract ${required}`);
   }
 }
 for (const required of ["warmupDiagnostic", "managedArmWarmupFailures", "credentialState", "identity.refresh("]) {
   if (!localContention.includes(required)) {
-    findings.push(`demo/local-contention.mjs: missing warm-up diagnostic contract ${required}`);
+    findings.push(`demo/local-contention.ts and its libraries: missing warm-up diagnostic contract ${required}`);
   }
 }
 if (/token:\s*bearer|bearerToken|fullToken/.test(localContention)) {
-  findings.push("demo/local-contention.mjs: a diagnostic must never serialize a bearer token");
+  findings.push("demo/local-contention.ts and its libraries: a diagnostic must never serialize a bearer token");
 }
 // Its own named proof, and a top-level `passed` that means only that proof.
 // Overloading one benchmark's `passed` with another's gates is a mistake this
 // repository has already made once.
 if (!localContention.includes("passed: proof.passed")) {
-  findings.push("demo/local-contention.mjs: top-level passed must mirror localContentionProof and nothing else");
+  findings.push("demo/local-contention.ts and its libraries: top-level passed must mirror localContentionProof and nothing else");
 }
 for (const rel of ["demo/ollama/tyr-static.yaml", "demo/ollama/tyr-moflux.yaml"]) {
   const text = readFileSync(path.join(ROOT, rel), "utf8");
@@ -804,20 +922,20 @@ if (contentionCompose.includes("OPENAI_API_KEY")) {
 if (!/OLLAMA_NUM_PARALLEL: "4"/.test(contentionCompose)) {
   findings.push("demo/ollama/compose-contention.yaml: the admission bound is pinned to OLLAMA_NUM_PARALLEL=4");
 }
-if (!verifyRunnerNewDemos.includes("demo/verify-local-contention.mjs")) {
-  findings.push("scripts/verify.mjs: missing demo/verify-local-contention.mjs");
+if (!verifyRunnerNewDemos.includes("demo/verify-local-contention.ts")) {
+  findings.push("scripts/verify.ts: missing demo/verify-local-contention.ts");
 }
 
-const openaiApiLib = readFileSync(path.join(ROOT, "demo/openai-api-lib.mjs"), "utf8");
+const openaiApiLib = readFileSync(path.join(ROOT, "demo/openai-api-lib.ts"), "utf8");
 for (const required of ["/v1/responses", "/v1/chat/completions", "max_output_tokens", "response.output_text.delta"]) {
-  if (!openaiApiLib.includes(required)) findings.push(`demo/openai-api-lib.mjs: missing Responses compatibility contract ${required}`);
+  if (!openaiApiLib.includes(required)) findings.push(`demo/openai-api-lib.ts: missing Responses compatibility contract ${required}`);
 }
 for (const required of ["/v1/responses", "response.output_text.delta", "response.completed", "input_tokens", "output_tokens"]) {
-  if (!providerSim.includes(required)) findings.push(`sim/provider-sim.mjs: missing Responses simulator contract ${required}`);
+  if (!providerSim.includes(required)) findings.push(`sim/provider-sim.ts and its libraries: missing Responses simulator contract ${required}`);
 }
 
 const classesScript = pkg.scripts?.["demo:classes"] ?? "";
-for (const required of ["demo/tenant-fairness.mjs", "--seeds=1-5", "--require-proof"]) {
+for (const required of ["demo/tenant-fairness.ts", "--seeds=1-5", "--require-proof"]) {
   if (!classesScript.includes(required)) {
     findings.push(`package.json: demo:classes is missing ${required}`);
   }
@@ -853,10 +971,10 @@ for (const required of [
   if (!headroomScript.includes(required)) findings.push(`package.json: demo:hetero:headroom is missing ${required}`);
 }
 const headroomCompareScript = pkg.scripts?.["demo:headroom:compare"] ?? "";
-for (const required of ["demo/headroom-compare.mjs", "--seeds=1-5"]) {
+for (const required of ["demo/headroom-compare.ts", "--seeds=1-5"]) {
   if (!headroomCompareScript.includes(required)) findings.push(`package.json: demo:headroom:compare is missing ${required}`);
 }
-const headroomCompareCli = readFileSync(path.join(ROOT, "demo/headroom-compare.mjs"), "utf8");
+const headroomCompareCli = readFileSync(path.join(ROOT, "demo/headroom-compare.ts"), "utf8");
 for (const required of [
   "HEADROOM_EXERCISE_INTERACTIVE_RPS = 3",
   'HEADROOM_EXERCISE_SIZE_DISTRIBUTION = "uniform"',
@@ -865,10 +983,10 @@ for (const required of [
   "--adaptive-proof-context=headroom-compare",
 ]) {
   if (!headroomCompareCli.includes(required)) {
-    findings.push(`demo/headroom-compare.mjs: missing deterministic exercise workload ${required}`);
+    findings.push(`demo/headroom-compare.ts: missing deterministic exercise workload ${required}`);
   }
 }
-const headroomCompareLib = readFileSync(path.join(ROOT, "demo/headroom-compare-lib.mjs"), "utf8");
+const headroomCompareLib = readFileSync(path.join(ROOT, "demo/headroom-compare-lib.ts"), "utf8");
 for (const required of [
   "effectiveFundedDemandingLend",
   "exercisedBatchSuccessDelta",
@@ -876,16 +994,18 @@ for (const required of [
   "schemaVersion: 4",
 ]) {
   if (!headroomCompareLib.includes(required)) {
-    findings.push(`demo/headroom-compare-lib.mjs: missing 0.25.0 capacity-aware payoff evidence ${required}`);
+    findings.push(`demo/headroom-compare-lib.ts: missing 0.25.0 capacity-aware payoff evidence ${required}`);
   }
 }
-const seedSweepLib025 = readFileSync(path.join(ROOT, "demo/seed-sweep-lib.mjs"), "utf8");
+// The sweep's aggregation, and the adaptive proof it calls.
+const SEED_SWEEP_SOURCES = ["demo/seed-sweep-lib.ts", "demo/adaptive-proof-lib.ts"];
+const seedSweepLib025 = SEED_SWEEP_SOURCES.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
 if (!seedSweepLib025.includes("schemaVersion: 10")) {
-  findings.push("demo/seed-sweep-lib.mjs: whole-run percentile evidence requires schemaVersion 10");
+  findings.push("demo/seed-sweep-lib.ts: whole-run percentile evidence requires schemaVersion 10");
 }
 for (const required of ["sweepPercentileScope", "percentileScope: latencyPercentileScope"]) {
   if (!seedSweepLib025.includes(required)) {
-    findings.push(`demo/seed-sweep-lib.mjs: missing percentile-scope evidence ${required}`);
+    findings.push(`demo/seed-sweep-lib.ts: missing percentile-scope evidence ${required}`);
   }
 }
 for (const required of [
@@ -894,7 +1014,7 @@ for (const required of [
   "const ttfts = s.phaseSamples.map((x) => x.ttftMs);",
 ]) {
   if (!loadgenSource.includes(required)) {
-    findings.push(`load/loadgen.mjs: class percentiles must cover the whole run (${required})`);
+    findings.push(`load/summary-lib.ts: class percentiles must cover the whole run (${required})`);
   }
 }
 for (const required of [
@@ -907,12 +1027,12 @@ for (const required of [
   "jointlyObservedSeeds",
 ]) {
   if (!seedSweepLib025.includes(required)) {
-    findings.push(`demo/seed-sweep-lib.mjs: missing 0.25.0 headroom policy summary evidence ${required}`);
+    findings.push(`demo/seed-sweep-lib.ts: missing 0.25.0 headroom policy summary evidence ${required}`);
   }
 }
 for (const required of ["proofContext: context", "idleOccupancyRequired", 'context !== "headroom-compare"']) {
   if (!seedSweepLib025.includes(required)) {
-    findings.push(`demo/seed-sweep-lib.mjs: missing headroom-comparison adaptive proof context ${required}`);
+    findings.push(`demo/seed-sweep-lib.ts: missing headroom-comparison adaptive proof context ${required}`);
   }
 }
 for (const required of [
@@ -924,10 +1044,10 @@ for (const required of [
   "measuredRunEndedAt",
 ]) {
   if (!lendingEvidence.includes(required)) {
-    findings.push(`demo/lending-evidence-lib.mjs: missing correlated headroom evidence ${required}`);
+    findings.push(`demo/lending-evidence-lib.ts: missing correlated headroom evidence ${required}`);
   }
 }
-const admissionTimingLib = readFileSync(path.join(ROOT, "demo/admission-timing-lib.mjs"), "utf8");
+const admissionTimingLib = readFileSync(path.join(ROOT, "demo/admission-timing-lib.ts"), "utf8");
 for (const required of [
   "tyr_admission_decision_seconds_sum",
   "tyr_admission_queue_wait_seconds_sum",
@@ -935,19 +1055,19 @@ for (const required of [
   "Redis's atomic Lua reserve round trip",
   "measureAdmissionClockOverhead",
 ]) {
-  if (!admissionTimingLib.includes(required)) findings.push(`demo/admission-timing-lib.mjs: missing 0.26.0 timing evidence ${required}`);
+  if (!admissionTimingLib.includes(required)) findings.push(`demo/admission-timing-lib.ts: missing 0.26.0 timing evidence ${required}`);
 }
 if (!presenter023.includes("assertTyrEnforceMode") || !presenter023.includes("summarizeTyrAdmissionTiming")) {
   findings.push("demo/present.mjs: 0.27.0 must runtime-assert enforce mode and collect Tyr admission timing");
 }
-const queuePolicy = readFileSync(path.join(ROOT, "demo/queue-policy.mjs"), "utf8");
+const queuePolicy = readFileSync(path.join(ROOT, "demo/queue-policy.ts"), "utf8");
 for (const required of [
   '"sim-interactive": Object.freeze({ maxQueuePerAgent: 1, queueTimeoutMs: 750 })',
   '"sim-batch": Object.freeze({ maxQueuePerAgent: 0 })',
   'maxQueuePerAgentForPool',
 ]) {
   if (!queuePolicy.includes(required)) {
-    findings.push(`demo/queue-policy.mjs: missing 0.27.0 bounded interactive queue policy ${required}`);
+    findings.push(`demo/queue-policy.ts: missing 0.27.0 bounded interactive queue policy ${required}`);
   }
 }
 if (!presenter023.includes('maxQueuePerAgentForPool(partition.name)')) {
@@ -960,9 +1080,9 @@ for (let replica = 1; replica <= 4; replica += 1) {
   }
 }
 
-const verifyRunner = readFileSync(path.join(ROOT, "scripts/verify.mjs"), "utf8");
-for (const required of ["demo/verify-admission-provenance.mjs", "demo/verify-admission-timing.mjs", "demo/verify-headroom-compare.mjs", "demo/verify-queue-policy.mjs"]) {
-  if (!verifyRunner.includes(required)) findings.push(`scripts/verify.mjs: missing ${required}`);
+const verifyRunner = readFileSync(path.join(ROOT, "scripts/verify.ts"), "utf8");
+for (const required of ["demo/verify-admission-provenance.ts", "demo/verify-admission-timing.ts", "demo/verify-headroom-compare.ts", "demo/verify-queue-policy.ts"]) {
+  if (!verifyRunner.includes(required)) findings.push(`scripts/verify.ts: missing ${required}`);
 }
 
 
@@ -1043,10 +1163,10 @@ if (!presenter.includes('grantTtlMs: num("grant-ttl-ms", 120000)') ||
     !presenter.includes('const REQUIRED_INITIAL_GRANT_RUNWAY_MS = REQUIRED_GRANT_RUNWAY_MS')) {
   findings.push("demo/present.mjs: adaptive handoff must use the 120-second steady lease with phase-length runway");
 }
-const seedSweep = readFileSync(path.join(ROOT, "demo/seed-sweep.mjs"), "utf8");
+const seedSweep = readFileSync(path.join(ROOT, "demo/seed-sweep.ts"), "utf8");
 if (!seedSweep.includes("--capacity-profile=adaptive-28-4") &&
     !seedSweep.includes("adaptive 28/4 acceptance gate failed")) {
-  findings.push("demo/seed-sweep.mjs: adaptive proof enforcement is missing");
+  findings.push("demo/seed-sweep.ts: adaptive proof enforcement is missing");
 }
 
 /**
@@ -1082,14 +1202,14 @@ if (inRepo.status === 0 && inRepo.stdout.trim() === "true") {
         changed.map(({ status, file }) => `    ${status} ${file}`).join("\n") +
         `\n    restore with: git checkout -- ${restorable.join(" ")}` +
         "\n    (run that from the repository root: cd \"$(git rev-parse --show-toplevel)\")" +
-        "\n    or, if replacing it is intended: node demo/publish-evidence.mjs --as=<name> --force",
+        "\n    or, if replacing it is intended: node demo/publish-evidence.ts --as=<name> --force",
     );
   }
 } else {
   console.log("SKIP  reviewed-evidence immutability (not a git work tree)");
 }
 
-const catalogCheck = spawnSync(process.execPath, [path.join(ROOT, "scripts/evidence-catalog.mjs"), "--check"], {
+const catalogCheck = spawnSync(process.execPath, [path.join(ROOT, "scripts/evidence-catalog.ts"), "--check"], {
   cwd: ROOT, encoding: "utf8",
 });
 if (catalogCheck.status !== 0) findings.push(`evidence catalog verification failed: ${catalogCheck.stderr || catalogCheck.stdout}`);

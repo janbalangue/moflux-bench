@@ -51,7 +51,7 @@ semantics, 0.33.2 fixed H4 attribution for borrowing backed by another class's
 explicitly released capacity, and **0.34.0 makes the benchmark trustworthy
 enough to decide whether the restoration policy needs changing**. None of them
 changes the workload, the capacity policy, the SLO thresholds, the grant TTL, or
-the seed count. `demo/local-contention.mjs` asks one question:
+the seed count. `demo/local-contention.ts` asks one question:
 
 > When interactive and batch requests contend for the same self-hosted inference
 > capacity, does MoFlux preserve interactive service while still letting batch
@@ -109,7 +109,7 @@ indeterminate rather than silently safe or falsely unsafe.
 The workload class is carried by signed identity rather than a client header,
 and the trace contains a deliberate interval in which interactive demand is
 absent — a control plane cannot lend a floor it never observes idle. That is why
-`load/trace-lib.mjs` grew an optional second interactive arrival window
+`load/trace-lib.ts` grew an optional second interactive arrival window
 (trace version 3); without it every historical trace still hashes exactly as
 before.
 

@@ -23,14 +23,17 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
 
-      - name: Install metadata-only package
+      - name: Install development dependencies
         run: npm ci
 
       - name: Verify public-release hygiene
         run: npm run verify:publication
 
-      - name: Check JavaScript syntax
+      - name: Check types and JavaScript syntax
         run: npm run check
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Verify benchmark harness
         run: npm run verify

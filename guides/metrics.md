@@ -82,7 +82,7 @@ across seeds it becomes a published median.
 
 The load generator already separates outcomes a policy decided (`success`,
 `localReject`, `upstreamReject`) from outcomes nobody decided (`transportError`,
-`serverError`). `demo/arm-health-lib.mjs` gates on that split: an arm with no
+`serverError`). `demo/arm-health-lib.ts` gates on that split: an arm with no
 successes **and** no admission decisions is refused, as is one whose
 unattributable failures exceed 1% of attempts. All 42 committed arm summaries
 under `results/` carry zero of either, so that tolerance is headroom rather than

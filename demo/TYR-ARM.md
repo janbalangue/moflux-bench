@@ -59,7 +59,7 @@ not exercise early release. The full sequence is documented in
 
 ## Position in the harness
 
-Tyr replaces `arms/replica.mjs` — it occupies the same place in the request
+Tyr replaces `arms/replica.ts` — it occupies the same place in the request
 path, so latency and goodput remain comparable to arms 1-4:
 
     loadgen -> Tyr (:8101..:810N) -> provider-sim (:9000)

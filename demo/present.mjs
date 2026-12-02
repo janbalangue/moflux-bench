@@ -29,34 +29,34 @@ import {
 } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { RedisClient } from "../arms/redis-client.mjs";
-import { lendingComparison, lendingMetrics } from "./lending-lib.mjs";
-import { bootstrapCapacityGroup, findFreshDemandReport } from "./demand-bootstrap-lib.mjs";
-import { summarizeAdmissionProvenance } from "./admission-provenance-lib.mjs";
+import { RedisClient } from "../arms/redis-client.ts";
+import { lendingComparison, lendingMetrics } from "./lending-lib.ts";
+import { bootstrapCapacityGroup, findFreshDemandReport } from "./demand-bootstrap-lib.ts";
+import { summarizeAdmissionProvenance } from "./admission-provenance-lib.ts";
 import {
   DEFAULT_CAPACITY_GROUP_NAME,
   buildDemandAwareCapacityGroup,
   capacityGroupRestorationClaim,
-  summarizeControllerLending,
-} from "./lending-evidence-lib.mjs";
+} from "./capacity-group-lib.ts";
+import { summarizeControllerLending } from "./lending-evidence-lib.ts";
 import {
   DEFAULT_RESTORATION_SLO_MS,
   buildRestorationContract,
-} from "./restoration-contract-lib.mjs";
+} from "./restoration-contract-lib.ts";
 import {
   dividedStaticCap,
   partitionStaticCap,
   resolveControlArmNames,
-} from "./control-arm-lib.mjs";
-import { armHealth, assertArmProducedWork } from "./arm-health-lib.mjs";
+} from "./control-arm-lib.ts";
+import { armHealth, assertArmProducedWork } from "./arm-health-lib.ts";
 import {
   ADMISSION_TIMING_FRAMING,
   measureAdmissionClockOverhead,
   prometheusSamples,
   summarizeTyrAdmissionTiming,
-} from "./admission-timing-lib.mjs";
-import { buildTrace } from "../load/trace-lib.mjs";
-import { HEADROOM_PROFILES, reservationBounds, validateCapacityPlan } from "./capacity-lib.mjs";
+} from "./admission-timing-lib.ts";
+import { buildTrace } from "../load/trace-lib.ts";
+import { HEADROOM_PROFILES, reservationBounds, validateCapacityPlan } from "./capacity-lib.ts";
 import {
   ASYNC_BULKHEAD_LLM_VERSION,
   ASYNC_BULKHEAD_TS_VERSION,
@@ -64,9 +64,9 @@ import {
   TYR_VERSION,
   ensureDemoEnv,
   imageMatchesVersion,
-} from "./env-lib.mjs";
-import { assertSafeResultsDir } from "./evidence-paths-lib.mjs";
-import { maxQueuePerAgentForPool } from "./queue-policy.mjs";
+} from "./env-lib.ts";
+import { assertSafeResultsDir } from "./evidence-paths-lib.ts";
+import { maxQueuePerAgentForPool } from "./queue-policy.ts";
 import {
   assertHostPortFree,
   fetchTextFresh,
@@ -80,7 +80,7 @@ import {
   terminateHostChild,
   waitFor,
   waitForChildOutput,
-} from "./host-process-lib.mjs";
+} from "./host-process-lib.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RESULTS = process.env.MOFLUX_BENCH_RESULTS_DIR
@@ -1416,7 +1416,7 @@ function loadgenArgs({ interactiveTargets, batchTargets, armLabel, outFile }) {
     // Trace-shaping options must reach the generator or it will build its
     // config from different values than the trace it is handed, and reject a
     // trace this presenter just wrote. Anything included in traceWorkload()
-    // has to be forwarded here; verify-loadgen-args.mjs enforces that.
+    // has to be forwarded here; verify-loadgen-args.ts enforces that.
     `--size-distribution=${WORKLOAD.sizeDistribution}`,
     `--interactive-size-sigma=${WORKLOAD.interactiveSizeSigma}`,
     `--batch-size-sigma=${WORKLOAD.batchSizeSigma}`,
@@ -1507,7 +1507,7 @@ function assertNoControlSemantics(summary) {
 
 async function runLoadgen({ interactiveTargets, batchTargets, armLabel, outFile, whileRunning = null }) {
   rmSync(outFile, { force: true });
-  const loadgen = launchNode("loadgen", "load/loadgen.mjs", loadgenArgs({ interactiveTargets, batchTargets, armLabel, outFile }));
+  const loadgen = launchNode("loadgen", "load/loadgen.ts", loadgenArgs({ interactiveTargets, batchTargets, armLabel, outFile }));
   const measuredRunStartedAtMs = Date.now();
   let sideError = null;
   let sideResult = null;
@@ -2225,7 +2225,7 @@ async function runLocalArm({ name, replicaArm, replicaFlags, armLabel, file, nee
   command("docker", composeArgs("stop", ...TYR_SERVICES), { allowFailure: true, quiet: true });
   if (needsRedis) await flushRedis();
 
-  const provider = launchNode("provider", "sim/provider-sim.mjs", providerArgs());
+  const provider = launchNode("provider", "sim/provider-sim.ts", providerArgs());
   const ready = await waitForChildOutput(provider, `provider-sim :${PROVIDER_PORT}`, {
     timeoutMs: 15000,
     label: "provider simulator",
@@ -2236,7 +2236,7 @@ async function runLocalArm({ name, replicaArm, replicaFlags, armLabel, file, nee
   try {
     for (let index = 0; index < TYR_PORTS.length; index += 1) {
       const port = TYR_PORTS[index];
-      const replica = launchNode(`${name}-r${index + 1}`, "arms/replica.mjs", [
+      const replica = launchNode(`${name}-r${index + 1}`, "arms/replica.ts", [
         `--port=${port}`,
         `--id=r${index + 1}`,
         `--arm=${replicaArm}`,
@@ -2373,7 +2373,7 @@ async function runBaseline() {
 }
 
 async function runMoflux(env) {
-  const sim = launchNode("provider", "sim/provider-sim.mjs", providerArgs());
+  const sim = launchNode("provider", "sim/provider-sim.ts", providerArgs());
   const ready = await waitForChildOutput(sim, `provider-sim :${PROVIDER_PORT}`, {
     timeoutMs: 15000,
     label: "provider simulator",

@@ -4,10 +4,11 @@ Thanks for helping improve `moflux-bench`.
 
 ## Development setup
 
-Use Node.js 22 or newer. The public benchmark code has no runtime npm dependencies.
+Use Node.js 22.18 or newer, which runs the TypeScript modules directly. The public benchmark code has no runtime npm dependencies; `npm ci` installs only the type checker that `npm run check` uses.
 
 ```bash
 npm ci
+npm test
 npm run verify:all
 ```
 
@@ -22,7 +23,7 @@ Keep changes narrowly scoped and include a regression for behavior changes. Benc
 - Do not commit `.env` files, credentials, Tyr or Latchflo images, private registry information, absolute local paths, or generated Docker state.
 - Do not describe a configuration fingerprint as an identical request replay unless the trace hash and planned logical request counts also match.
 
-Run `npm run verify:all` before opening a pull request. CI runs the same hygiene, syntax, regression, and simulator checks on every push and pull request.
+Run `npm test` and `npm run verify:all` before opening a pull request. CI runs the same hygiene, type, syntax, unit, regression, and simulator checks on every push and pull request.
 
 ## Reporting benchmark results
 

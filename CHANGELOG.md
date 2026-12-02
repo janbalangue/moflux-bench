@@ -1,7 +1,728 @@
 # Changelog
 
-## Unreleased
+## 0.55.0 - 2026-12-01
 
+- Start moving the harness to TypeScript. Everything under `load/`, `sim/` and
+  `arms/` is converted, along with `scripts/verify`, `scripts/aggregate`,
+  `scripts/evidence-catalog`, `.check-batch-retries`, 39 `demo/` libraries,
+  `demo/burst-clock-probe`, `demo/queue-policy`, 42 `demo/` verify scripts and
+  18 of the `demo/` scripts that run or analyze an experiment: 128 modules in
+  all. Node runs the `.ts` files directly, so there is still no build step and
+  no runtime dependency. The other 9 modules are still JavaScript and import
+  the converted ones by their new names.
+- The converted `demo/` libraries are `admission-boundary-lib`,
+  `admission-provenance-lib`, `admission-timing-lib`, `arm-health-lib`,
+  `backend-availability-lib`, `burst-clock-lib`, `burst-host-preflight-lib`,
+  `burst-recovery-diagnostics-lib`, `burst-recovery-lib`,
+  `burst-recovery-run-lib`, `burst-runtime-lib`, `burst-v4-analysis-lib`,
+  `capacity-lib`, `control-arm-lib`, `coordination-lib`,
+  `demand-bootstrap-lib`, `diagnostics-lib`, `env-lib`, `evidence-paths-lib`,
+  `handoff-lineage-lib`, `headroom-compare-lib`, `host-process-lib`,
+  `identity-fixture-lib`, `lending-evidence-lib`, `lending-lib`,
+  `local-contention-lib`, `local-inference-lib`, `openai-api-lib`,
+  `openai-overload-lib`, `publish-evidence-lib`, `restoration-contract-lib`,
+  `restoration-enforceability-lib`, `run-cancellation-lib`,
+  `runtime-image-lib`, `seed-sweep-lib`, `tenant-fairness-lib`, `version-lib`,
+  `vllm-contention-lib` and `vllm-reporting-lib`. All but `arm-health-lib`,
+  which was converted first, were run side by side with their JavaScript
+  versions on the same inputs, malformed ones included, and so was the clock
+  probe. They gave the same results, apart from the four messages described
+  below.
+- `lending-evidence-lib`, `seed-sweep-lib` and `headroom-compare-lib` were
+  compared on more than hand-written cases: the 92 calls the five verify
+  scripts make to their pure functions, 94,224 copies of those calls with a
+  field deleted, nulled or given another type, and calls rebuilt from the
+  evidence under `results/` (24 sweeps from their arm files, 352 arm
+  summaries, 105 lending records and 4 headroom comparisons). All 98,421
+  outcomes were the same in both versions, thrown errors and the order of
+  fields included. Rebuilt in TypeScript, the 14 sweeps saved at schema
+  version 10 and the 4 comparisons have every field their saved files hold
+  of them, with the same values, apart from `generatedAt`.
+- `vllm-contention-lib` was compared the same way: the 552 calls recorded
+  from five verify scripts, their child processes and a dry run, 202,854
+  mutated copies, about 2,400 direct cases, and calls rebuilt from 56 saved
+  summaries (152 seed rows, and the raw telemetry files of 470 arms). All
+  208,020 outcomes were the same in both versions. Recomputed in
+  TypeScript from the saved rows and raw samples, the contention and
+  backend-availability summaries at reporting version 2 come out as saved:
+  all 90 seed proofs, 90 arm comparisons and 24 sweep proofs, the engine
+  telemetry of 386 arms, and the process and host-pressure summaries of all
+  470 arms and the managed-recovery summaries of all 248 managed ones.
+- `admission-boundary-lib`, `burst-recovery-lib` and `burst-recovery-run-lib`
+  were compared the same way: the 244 distinct calls recorded from two verify
+  scripts and their child processes, 98,600 mutated copies, about 1,900
+  direct cases, and calls rebuilt from saved evidence. All 101,650 outcomes
+  were the same in both versions. The rebuilt calls read the 15 burst-recovery
+  runs kept locally under `results/runs/` and their 32 trials, change one
+  field at a time in four of those trials, and classify the return window of
+  180 saved arm runs from their raw files. Read back in TypeScript, 8 of the
+  15 runs equal their saved summaries, 5 of the 6 burst-recovery-v4 runs
+  among them. The sixth was interrupted and differs only in the `error` and
+  `proof` the runner wrote when it stopped. The other six are pilots of
+  earlier protocols, saved by earlier versions of the analysis. Each of the 14
+  burst-recovery-v4 trials that saved the analysis taken while it ran gets
+  the same verdict when it is read back, gate by gate. The two differ only in
+  what the clock gate saw of the scheduler's log, which grew by about ten rows
+  after the live analysis was taken.
+  `burst-recovery-diagnostics-lib` was in the same comparison: it now reads
+  a request's admission record as Tyr sent it, so its `BurstSetupRequest`
+  takes the record without describing it.
+- `local-contention-lib` reads its profile from the environment once, when
+  it loads, so it was compared once under each of its two profiles: the 132
+  distinct calls recorded from eight verify scripts, their child processes
+  and four dry runs, 46,620 mutated copies, about 4,700 direct cases, and
+  calls rebuilt from saved evidence. All 53,469 outcomes were the same in
+  both versions under each profile. The rebuilt calls recompute every
+  analysis of the three published local-contention sweeps from their raw
+  files (15 seeds, 45 arm runs, 30 of them managed), replay the handoff check
+  on events rebuilt from 21 saved handoff timelines, which all get their
+  saved status, and recompute what the vLLM runner takes from this library
+  for 324 arm runs in 21 saved vLLM run directories, most of them kept
+  locally under `results/runs/`. Recomputed under its own profile, the sweep
+  written at 0.36.0 has its saved capacity invariants, lending episodes, arm
+  comparisons, seed proofs, sweep proof and aggregates. For the vLLM runs,
+  all 324 class summaries, 162 lending summaries and 162 window digests come
+  out as saved, and so do the 84 demand-return timelines written at 0.47.1 or
+  later. The rest were written by earlier versions of the analysis.
+- 37 `demo/` verify scripts and `demo/queue-policy` are converted: every
+  verify script of at most 600 lines except `verify-full-stack-bootstrap` and
+  `verify-telemetry-relay`, which import `demo/telemetry-relay-lib.mjs` and
+  wait for it. `npm run verify` runs them under their new names and prints the
+  same 57 checks. Five needed no change but the name. Each was run twice as
+  JavaScript and twice as TypeScript with every call it makes to a library
+  and every assertion recorded, about 3,500 in a run. The TypeScript runs make
+  the same calls and assertions in the same order and print the same 414
+  lines, apart from two elapsed times. Of the 3,185 entries compared in
+  order, 3,062 have the same arguments and outcome, 119 carry a value that
+  differs from run to run (a time, a port, a temporary path), and 4 assert on
+  the text of `demo/present.mjs`, which now names two renamed files.
+  `verify-membership` asserts inside request handlers, so its entries were
+  compared without order. `queue-policy` gives the same queue size as its
+  original for 19 names, among them names it has no entry for and names every
+  object has.
+- Five longer verify scripts are converted too, and split so that no file is
+  longer than 600 lines. Each keeps its name and runs its parts in the order
+  the checks ran before. They were recorded and compared the same way: of the
+  39,349 calls and assertions of a JavaScript run, 39,330 are identical and 19
+  carry a value that differs from run to run (a temporary path, a new token,
+  the output of a child process), and the 134 lines the scripts print are the
+  same. `verify-presenter` (697 lines) is not converted: it imports
+  `demo/telemetry-relay-lib.mjs`, like the two scripts named above. The five:
+  - `verify-burst-recovery` (was 615 lines) with
+    `verify-burst-recovery-fixtures`, which builds the trial the checks
+    analyze and damage.
+  - `verify-restoration-enforceability` (746) keeps the checks of what is
+    configured: the version gates, the contracts, the unlent slices, the
+    capacity group and the tenant-fairness class policies.
+    `verify-restoration-enforceability-evidence` has the checks of what Tyr
+    and Latchflo recorded, the deadline's cost, the verdict and the roll-up
+    across seeds.
+  - `verify-lending` (1,096) keeps the client-side lending metrics and the
+    capacity-group contract. `verify-lending-handoff` has the controller's
+    proof of lending and of the restoration handoff.
+    `verify-lending-lineage` has the headroom proof and the two grant-lineage
+    regressions.
+  - `verify-vllm-contention` (1,263) keeps the arms, the workloads, the pool
+    definitions, the arm order, the telemetry of the engine, the GPU, the
+    process tree and the host, and the managed arm's recovery.
+    `verify-vllm-contention-proof` has what makes a seed valid evidence on
+    CUDA and on Metal. `verify-vllm-contention-profiles` has the long-context
+    workload, the two policy profiles that run on it and the sweep proof.
+    `verify-vllm-contention-runner` has the Compose files, the runner's source
+    and dry runs, and the request the load generator sends to vLLM.
+  - `verify-local-contention` (2,321) keeps the locality guard, the arm
+    configuration, the trace and the arm order. Its six parts, in the order
+    they run: `verify-local-contention-capacity` (the capacity invariants,
+    and no new borrowing once protected demand returns),
+    `verify-local-contention-lending` (lending episodes, when a lent floor
+    has to be restored, and the demand-return timeline),
+    `verify-local-contention-handoff` (handoff safety),
+    `verify-local-contention-metrics` (percentiles and class summaries),
+    `verify-local-contention-proof` (the seed and sweep proofs) and
+    `verify-local-contention-runner` (the credentials of a long sweep, the
+    publication of its evidence and the command line).
+- A converted verify script reads a value that may be absent in one of three
+  ways. A single read uses `?.`. A comparison or a sum on a number that may be
+  null wraps it in `Number()`, which gives null the zero JavaScript gave it.
+  One comparison in `verify-local-contention` first tests that its number is
+  not undefined. The answer is the same: false for a missing number.
+  Several reads of the same value follow an assertion that it is there, and
+  25 such assertions were added. A value that is missing now fails the
+  assertion that reads it. Before, it stopped the script with a `TypeError`.
+  The check fails either way. What a script reads back with `JSON.parse`, and
+  the chunks it reads from a stream, are still untyped.
+- Five verify scripts changed in more than their types:
+  - `verify-seed-sweep` would have passed 600 lines with its fixture typed.
+    The function that builds an arm moved, unchanged, to
+    `demo/verify-seed-sweep-fixtures.ts`, beside the types of what the checks
+    add to an arm. The script now builds an adaptive arm's capacity and
+    lending as two constants and spreads them into a copy of the arm, where it
+    assigned them to the copy before. The arms it gives the library are the
+    same.
+  - The stand-in probe in `verify-burst-clock` gives a failed sample its host
+    readings, as the real probe does and as `ClockProbeRow` requires. Before,
+    a failed sample was only an id and an error. The runtime reads nothing but
+    the error of the samples it waits out. The comparison above leaves the
+    stand-in's clock reads out for this reason.
+  - `verify-burst-recovery` reads what a gate observed by its path, as in
+    `seen(gate, "managed", "reasons")`, where it read a property before: the
+    library does not type a gate's observation. The values it asserts on are
+    the same.
+  - `verify-lending` names the input of one handoff run before it passes it
+    to `summarizeControllerLending`. The input carries what the sampler saves
+    beside the fields the summary reads, and is the same as before.
+  - `verify-vllm-contention` reads the port of its stand-in engine once,
+    after the assertion that the server has an address. Before, the function
+    that starts the load generator read it from the address each time.
+- Eight library types changed so that these scripts type-check as they are.
+  None changes what runs. An engine event's `clockErrorMs` may be missing or
+  null in `BackendEvent`: `backendAvailabilityEpisode` already reports that as
+  `engine_event_clock_missing`, and the burst-recovery clock gate counts it as
+  a reading that is not finite. `burstV4Setup` and a burst trial's load
+  summary take the setup checkpoint's `status` and `observations`
+  (`SetupCheckpoint`), which is all they read of it. A Latchflo restoration
+  episode may carry the flat `restorationSloMs` and `sloViolatedAt` fields
+  that 0.15.0 kept, which are not read, and a restoration ladder's row may
+  carry its `seed`. The batch class of a `SweepArmSummary` may leave out
+  `retryAmplification`, which no sweep reads. A saved proof row's
+  `batchSuccess` may be null in `headroom-compare-lib`. `DemoEnvResult` says
+  that a newly created file has no `updated` flag, and `LocalChatBody` that an
+  Ollama request has neither `max_completion_tokens` nor `reasoning_effort`.
+  Four more name fields that the fixtures of the two contention scripts
+  carry, as saved files do, and that the analysis does not read: the `atMs`
+  of a host telemetry sample in `vllm-host-telemetry-lib`, a completed
+  request's `completedAtMs`, the `controllerEpoch` of a rejection's grant,
+  and the `requestId`, `class` and `ageMs` of a request the drain gave up on.
+  Four more changed for the runner scripts described next. A burst trial read
+  back from a run always has an analysis (`ReadBurstTrial` in
+  `burst-recovery-run-lib`), so the two burst scripts read it unguarded as
+  before. A compare summary's interpretation may list `inconclusiveReasons`, a
+  saved vLLM summary has a `benchmark` and a `generatedAt`, and a phase of
+  saved engine telemetry has the `fromMs` it starts at.
+- Ten `demo/` scripts that run or analyze an experiment are converted:
+  `admission-boundary-analysis`, `burst-recovery`, `burst-recovery-analysis`,
+  `ensure-env`, `headroom-compare`, `local-inference`, `membership`,
+  `openai-overload-sweep`, `publish-evidence` and `reanalyze-vllm-reporting`.
+  None passes 600 lines, so none is split, and `ensure-env` changed in nothing
+  but its name. Each was run through offline scenarios as JavaScript and as
+  TypeScript, 158 in all: wrong arguments, dry runs, refusals to write, and
+  whole runs with a stand-in for what the script would otherwise start (a seed
+  sweep, a live seed, a burst trial, a model server). The stand-ins hand back
+  saved runs, so both versions computed real results: headroom comparisons
+  from three pairs of saved sweeps, an overload sweep's summary from the eight
+  published seeds, the analyses of the 15 burst-recovery runs kept locally,
+  and six reporting reanalyses. No saved pair of sweeps is a valid input to
+  the boundary analysis, so it ran on a relabeled copy of one. In every
+  scenario the exit code, the printed lines and each file written are the
+  same. What differs is the script's extension where it names itself, and the
+  engine's report of an uncaught error, which quotes the file. The eight
+  verify scripts that start or read these scripts were recorded before and
+  after as well: of 38,803 calls and assertions, 38,656 are identical, 75
+  carry a value that differs from run to run, 5 read the source of
+  `headroom-compare`, and 3 read a child's uncaught error report. Those 3 are
+  identical when the originals are replayed with file names and stack frames
+  left out of the comparison. What changed in the scripts beyond types:
+  - `publish-evidence` is named with its new extension in two refusals of
+    `evidence-paths-lib` and in the promotion hint `demo/seed-sweep.ts`
+    prints. `admission-boundary-analysis`, `burst-recovery-analysis` and
+    `reanalyze-vllm-reporting` name themselves the same way in their usage
+    lines.
+  - `admission-boundary-analysis` reads the two summaries one after the
+    other, in the order it mapped over their paths before. A manipulation
+    check that lists no seeds still stops the report with a `TypeError`. Its
+    message now says what is missing.
+  - `reanalyze-vllm-reporting` holds the recomputed borrow accounting in a
+    constant, assigns it to the arm and compares it. Before, it assigned it
+    and read it back from the arm.
+  - `openai-overload-sweep` starts its output paths as empty strings where
+    they were `null`. Only a live sweep reads them, after it has set them.
+  - `membership` tests a routing topology in a type guard. The test is the
+    same: a revision that is a safe integer, and a list of members.
+  - `burst-recovery` and `burst-recovery-analysis` read a caught error's
+    message through `dig`, and `membership` reads the agent token and the
+    topology of a response the same way. Each gives the value the property
+    read gave. `burst-recovery` wraps two option reads in `String()`. Both
+    are always strings.
+  - `publish-evidence` joins the new-layout path only when `--experiment` and
+    `--profile` are both given. It has already refused one without the other.
+- Four more of those scripts each passed 600 lines, and are converted and
+  split: `coordinator-ladder`, `openai-live`, `seed-sweep` and `run-demo`. Each
+  keeps its name, its arguments and what it prints and writes:
+  - `demo/coordinator-ladder.ts` (was 659 lines, now 457) with
+    `coordinator-ladder-lib`: the reading of each seed's arm files, the
+    regrouping of rungs by seed, the report written after every rung, and what
+    is printed about the finished report. Running a rung and checking what it
+    wrote stay in the script.
+  - `demo/openai-live.ts` (was 690, now 551) with `openai-live-lib`: the
+    prompt, the conservative spend estimate, the stream reader and the per-arm
+    summary.
+  - `demo/seed-sweep.ts` (was 725, now 530) with `seed-sweep-report-lib`: the
+    tables a sweep prints about its summary.
+  - `demo/run-demo.ts` (was 781, now 558) with `support-stack-lib`, which
+    starts the support stack, waits for each service, opens the dashboard,
+    marks the Grafana timeline and clears the Redis arm's keys, and
+    `run-demo-report-lib`, which prints an arm's report and builds the closing
+    comparison.
+
+  The four were run through 138 offline scenarios as JavaScript and as
+  TypeScript. The ladder ran from a copy of the repository's layout, with a
+  stand-in sweep that hands back saved sweeps, so both versions fitted real
+  ladders and wrote 32 reports. The sweep ran with a stand-in presenter that
+  hands back saved seeds, some of them damaged to reach each refusal. The live
+  comparison ran against stand-in endpoints with a made-up key. The
+  walkthrough ran the real simulator, replicas and load generator against a
+  logging `docker` and browser and a stand-in relay, Prometheus and Grafana.
+  In every scenario the exit code, the printed lines, each file written and
+  what the stand-ins were sent are the same. What differs is the script's
+  extension where it names itself, the engine's report of an uncaught error,
+  and, in the scenarios that measure something live, ports and measured
+  numbers. The functions that moved were also run side by side with the
+  originals on the same inputs: 243 cases for the live comparison's, 307 for
+  the sweep's tables (the 23 sweep summaries kept locally among them), 4,392
+  for the ladder's report (the 32 written reports, each rebuilt from its own
+  content, after every rung and with one part changed at a time) and 8,807
+  for the walkthrough's (861 saved load summaries, and 23 states of the
+  services, `docker` and the browser). All gave the same results. The six
+  verify scripts that start or read these scripts were recorded before and
+  after: of 384 calls and assertions, 349 are identical, 33 carry a value that
+  differs from run to run, and 2 read a child's uncaught error report, which
+  is identical when the original is replayed with file names and stack frames
+  left out. What changed beyond types:
+  - `buildSweepSummary` adds the progressive configuration to the token
+    accounting with `Object.assign`, where it spread the metrics into a new
+    object. The keys and their order are the same.
+  - The ladder holds the runtime and the percentile scope of the rungs read
+    so far as `undefined` until a rung sets them, where they were `null`. Its
+    report still writes `null`. The script takes the report's `generatedAt`
+    and passes it in.
+  - `run-demo` parses the simulator's statistics from the response text,
+    which gives the value `response.json()` gave, and adds the simulator's
+    counters and the admission cost to an arm's summary with
+    `Object.assign`, in the same order. A class that completed nothing still
+    prints `0.0s`. The command that opens the dashboard is chosen in a
+    function, by the same rules, and `flushRedis` takes its client as an
+    argument, by default the one it created before.
+  - `openai-live` tests its pricing once and binds the result, and converts
+    with `Number()` two costs it has just tested as finite.
+
+  The scenarios also showed a fault in the ladder that the JavaScript version
+  had too. The next entry fixes it.
+- Fix `coordinator-ladder`, which stopped at the first rung of any sweep
+  written since 0.42.0 with "reported rolling-window percentiles, not run like
+  the arms before it". A seed's run lists its trace and its comparisons beside
+  its arms, and the ladder read every listed file as an arm's summary. The
+  other files say nothing about what their percentiles cover, which the scope
+  check added in 0.42.0 takes for the rolling window. The ladder now reads
+  only the files of the arms the sweep aggregated. The loop that reads them
+  is `readSeedArms` in `coordinator-ladder-lib`. For a sweep the ladder could
+  already read, the report is the same. Two refusals are gone with the files
+  that caused them: a listed trace or comparison that is missing no longer
+  stops a rung, and an arm that ran on only some seeds, which was never
+  fitted, is no longer checked for its rung. Of the 45 ladder scenarios
+  above, 43 still match the JavaScript version. The two that pinned the
+  failure now run to the end, with the report the same rungs give when every
+  listed file is marked with the scope by hand. On the 20 sweeps kept locally
+  the arms' readings are the earlier loop's, and the scope check now accepts
+  the 12 written since 0.42.0. Seven unit tests cover the reading, and six of
+  them fail without the fix. No verify script runs the ladder, so
+  `npm run verify` prints what it printed before.
+- `tenant-fairness` (1,085 lines) is converted and split the same way. The
+  script, now 373 lines, keeps its arguments, the workload, the load generator
+  it starts and the run of a seed. Four libraries hold the rest, each given
+  the addresses and the state it used to read from the script:
+  - `tenant-fairness-prerequisites-lib`: the env file, Docker, OpenSSL and the
+    two images, each built from a source tree or pulled when it is missing.
+  - `tenant-fairness-fleet-lib`: the simulator's identity, Latchflo's pools
+    and agents, each replica's statistics, the check that the fleet is usable
+    and the bootstrap for a seed.
+  - `tenant-fairness-observation-lib`: the adaptive arm's lending samples, the
+    waits for the noisy floor to be lent and to come back, the class handoff
+    and the restoration ladder's evidence.
+  - `tenant-fairness-run-lib`: the seeds, the lines a seed prints and the
+    sweep's summary.
+
+  The runner starts Docker, Latchflo, four Tyr replicas and a simulator, so it
+  was compared from a copy of the repository's layout, with a `docker` that
+  only logs, stand-ins for Latchflo and the replicas on the addresses the
+  script has fixed, and a stand-in load generator that writes the arm
+  summaries of a tenant-fairness run kept locally. The stand-in fleet replays
+  that run's class grants, lending samples and handoff. 47 scenarios ran as
+  JavaScript and as TypeScript: wrong arguments, every prerequisite check by
+  way of `--doctor`, and 14 runs against the fleet (one seed and two, the
+  ladder, a proof that passes and one that fails, a floor that comes back late
+  and one that never does, a policy that drifts between seeds, and each step
+  of the bootstrap failing). In every scenario the exit code, the printed
+  lines, the files written, the commands given to `docker`, the arguments
+  given to the load generator and the requests made of the fleet are the
+  same. Values that follow the clock are compared by name and not by value.
+  The functions that moved were also run side by side with the originals, in
+  270 cases. All gave the same results but two, which are the first change
+  listed below, and the summary of the saved run is rebuilt from its own rows.
+  `demo/verify-tenant-fairness.ts` and the publication check read the script
+  and its four libraries as one text, and the verify script's pattern for the
+  bootstrap allows the parameter's type. It makes the same 151 calls and
+  assertions. What changed beyond types:
+  - `jsonRequest` returns `null` for an answer that is not JSON, where it
+    returned the answer's text. No caller read such a body. The error for a
+    refused status still quotes the text.
+  - The fleet and the observation take Latchflo's address, the replicas'
+    ports and their time limits as options. The script passes the addresses
+    it had fixed and leaves the limits at the values it had, so the unit
+    tests can use stand-ins on other ports and shorter waits.
+  - Tyr's statistics and the simulator's identity are parsed from the
+    response text, which gives the value `response.json()` gave.
+  - An arm's load summary gets its `tenantWorkloads` and `runtime` with
+    `Object.assign`, and the sweep's summary its `scenarioId`, in the same
+    order as before.
+  - The identity fixture is bound to a constant once it has started. The
+    fleet still asks it for the operator's token before every request.
+- `openai-overload` (1,627 lines) is converted and split the same way. The
+  script, now 547 lines, keeps its arguments, the spend guard, the stack it
+  manages for the MoFlux arm and the three runs it can make: the comparison,
+  the sustained calibration and the legacy burst calibration. Six libraries
+  hold the rest, each given the sender, the addresses and the settings it
+  used to read from the script:
+  - `openai-overload-provider-lib`: one request, from the headers it is sent
+    with to the record kept of it.
+  - `openai-overload-recovery-lib`: the provider's rate limits as a response
+    reports them, and the wait for them to recover before an arm or a stage.
+  - `openai-overload-calibration-lib`: the sustained calibration's options,
+    its plan, a paced stage, what counts as pressure, and its summaries.
+  - `openai-overload-burst-lib`: the same for the legacy burst calibration.
+  - `openai-overload-compare-lib`: the comparison's options, its plan, one
+    arm's replay of the trace, and the summary with its verdict.
+  - `openai-overload-stack-lib`: the identity tokens Tyr is given, the JWKS
+    server, and the wait for Tyr to be ready.
+
+  The runner calls a paid API and starts Docker, so it was compared from a
+  copy of the repository's layout with neither in reach: stand-ins for the
+  provider and for Tyr on this machine, which answer by rule and never by
+  timing; a made-up API key, in an environment built for the run; a preload
+  that ends the script if it asks any other machine for anything; and a
+  `docker` that only logs. 197 scenarios ran as JavaScript and as TypeScript:
+  88 refusals of an option, 20 dry runs, 23 comparisons (clean, conclusive,
+  and with every kind of provider, stream, transport and gateway failure), 17
+  of the rate-limit gate, 24 of the stack the script manages (a missing
+  Docker, a missing or built image, a busy port, a Tyr that is slow or never
+  ready), 18 sustained calibrations and 7 bursts. In every scenario the exit
+  code, the printed lines, the files written, the commands given to `docker`
+  and the requests the stand-ins received are the same. Values that follow
+  the clock are compared by name and not by value. The functions that moved
+  were also run side by side with the originals, in 2,085 cases, and all gave
+  the same results. `demo/verify-openai-overload.ts` makes the same 358 calls
+  and assertions. What changed beyond types:
+  - The shapes the OpenAI modules share are declared once, in
+    `types/openai.ts`: a price, a trace entry, a request's record, a summary
+    of records, the rate limits and the recovery gate. `TokenPricing` had
+    been declared in both `openai-overload-lib` and `openai-live-lib`.
+  - The sender is given the project and the organization when the script
+    starts, where every request read them from the environment.
+  - A frame of a streamed response is read with `dig`, which gives what the
+    optional chain gave, also for a frame that is not an object.
+  - The spend guard of the three modes is one function in the script, and
+    the comparison's two warnings are returned by the check that printed
+    them. The script prints them where they were printed.
+  - `startJwksServer` takes the address to listen on, `waitForTyr` its poll
+    interval and the recovery wait its `sleep`. The script leaves each at the
+    value it had. The unit tests listen on loopback only and wait for
+    nothing they can avoid.
+  - The script brings the stack up when it has an identity and the stack is
+    its to manage, which is when the MoFlux arm runs.
+  - A summary is built by a function that is given the time, and the script
+    reads the clock where the summary was built.
+- `local-contention` (1,682 lines) is converted and split the same way, and
+  `local-contention-unlent`, which selects a profile and loads it, changed in
+  nothing but the name it loads. The script, now 567 lines, keeps its
+  arguments, the locality guard, the plan, the stack it starts with Compose,
+  the load generator it starts and the loop over seeds and arms. Five
+  libraries hold the rest, each given the addresses, the tokens and the
+  settings it used to read from the script:
+  - `local-contention-control-lib`: the model pull, Latchflo's pools, agents
+    and demand status, each Tyr's statistics, and the control-plane evidence
+    of one arm's run.
+  - `local-contention-sampling-lib`: one sample of a managed arm, the sampler
+    of a measured run, and the waits for a usable grant and for the
+    interactive floor.
+  - `local-contention-warmup-lib`: the warm-up requests sent before an arm is
+    measured, and the diagnostic of one that fails.
+  - `local-contention-run-lib`: the seeds and arms of a run, the load
+    generator's arguments, an arm's entry in a seed's row, a managed arm's
+    evidence, and the lines printed about an arm and about a seed.
+  - `local-contention-summary-lib`: the sweep's summary and the table printed
+    under it.
+
+  The runner starts Docker, Ollama, Latchflo and two Tyrs, so it was compared
+  from a copy of the repository's layout, with a `docker` that only logs,
+  stand-ins for Ollama, Latchflo and the two Tyrs on the addresses the script
+  has fixed, and a stand-in load generator that writes the arm summaries of a
+  published sweep. The stand-ins replay that sweep's capacity samples, demand
+  states and handoffs, one state a poll, so what they answer does not depend
+  on timing. 70 scenarios ran as JavaScript and as TypeScript, the unlent
+  profile's among them: 22 refusals of an option, a profile or an output
+  directory, 12 dry runs, 8 runs of `--doctor`, and 28 runs. Seven of the runs
+  reach the end: one seed and two, each profile, a warm-up that is retried, a
+  direct arm whose drain is censored, a proof that fails, and an event log
+  that is cut short. The other 21 stop where a step fails: a missing image,
+  token or Docker, Compose, the pull, a pool, an agent, a rebalance, a busy
+  port, the load generator, a warm-up. In every scenario the exit code, the
+  printed lines, the files written, the commands given to `docker`, the
+  arguments given to the load generator and the requests the stand-ins
+  received are the same. Values that follow the clock are compared by name
+  and not by value. The functions that moved were also run side by side with
+  the originals, in 3,768 cases, with `fetch` answered from a table and the
+  clock mocked, so that a 60-second wait is compared poll for poll. The
+  inputs include the samples, load summaries and rows of the three published
+  sweeps, and 400 damaged copies of what a Tyr and Latchflo answer. All gave
+  the same results but 30, which are the first change listed below.
+  `demo/verify-local-contention.ts`, `demo/verify-local-contention-unlent.ts`
+  and the publication check read the script and its five libraries as one
+  text. The two verify scripts make the same 681 calls and assertions, 12 of
+  them with a message that now says "and its libraries". What changed beyond
+  types:
+  - `jsonRequest` returns `null` for an answer that is not JSON, where it
+    returned the answer's text, as in `tenant-fairness`. No caller read such
+    a body.
+  - The libraries take Latchflo's and Ollama's addresses, the tokens, the
+    managed arms, the model, and their pauses and time limits as options. The
+    script passes what it had fixed and leaves each pause and limit at the
+    value it had, so the unit tests can use stand-ins on other ports and
+    shorter waits.
+  - Tyr's statistics are parsed from the response text, which gives the
+    value `response.json()` gave.
+  - The script reads its options in a function that prints the error and
+    ends the process, as the `try` around them did.
+  - The identity fixture is bound to a constant once it has started, and the
+    warm-up and the load generator's arguments are given it. Each still
+    reads a token from it at the moment it is needed.
+  - The summary is built by a function that is given the time, this
+    repository's version and Node's, and the script reads them where the
+    summary was built. `scenarioId` is still its last field.
+  - An arm is typed as a direct arm or a managed one (`ContentionArm`), so
+    that a managed arm's pool is a string where it is read, and a workload
+    has a type (`ContentionWorkload`). `local-contention-lib` declares them.
+    Its code is unchanged, and an unknown profile is now reported from a
+    later line of it.
+  - The check that no diagnostic carries a bearer token, in
+    `verify-local-contention-runner`, allows any indentation, because the
+    request it guards now sits one level deeper, in a library.
+- Three scripts were split so that no TypeScript file is longer than 600 lines.
+  Each is now a short file that reads as the run from top to bottom, with its
+  libraries beside it:
+  - `load/loadgen.ts` (was 1,763 lines, now 197) with `loadgen-config-lib`,
+    `run-state-lib`, `request-lib`, `request-body-lib`, `stream-lib`,
+    `admission-lib`, `metrics-lib`, `drain-lib` and `summary-lib`.
+  - `sim/provider-sim.ts` (was 760 lines, now 237) with `pool-lib`,
+    `sampling-lib`, `usl-lib`, `sim-config-lib` and `sim-metrics-lib`.
+  - `arms/replica.ts` (was 561 lines, now 218) with `admission-policy-lib`,
+    `replica-config-lib` and `replica-metrics-lib`.
+- Four `demo/` libraries were over the same limit, and each is now two files.
+  A module that used a name that moved imports it from the new file:
+  - `coordination-lib` (was 674 lines) keeps the fit through cross-seed
+    medians, the rung order and the admission-decision status.
+    `coordination-paired-lib` has the per-seed analysis and its statistics.
+  - `openai-overload-lib` (651) keeps one comparison: its trace, spend guard,
+    Tyr configuration and per-arm summary. `openai-overload-sweep-lib` has the
+    arm order for each seed and the aggregate over seeds.
+  - `restoration-enforceability-lib` (614) keeps the client's deadline cost,
+    the verdict and the roll-up across seeds. `restoration-evidence-lib` reads
+    what Tyr and Latchflo recorded, and exports the two small helpers both
+    files use, `nonNegative` and `median`.
+  - `tenant-fairness-lib` (624) keeps the policy, the pool definitions, the
+    comparison and the proof. `tenant-fairness-evidence-lib` reads the lending
+    samples, the class handoff and the grants.
+- Two more are now three files each:
+  - `lending-evidence-lib` (was 841 lines) keeps `summarizeControllerLending`.
+    That function alone was 632 lines, so the readings it is assembled from
+    are now functions of their own in `handoff-evidence-lib`: which drain
+    grants were acknowledged, the deadline the handoff had to beat, the first
+    batch admission and its order against the commit, headroom lent while
+    both pools demand, and when each drain became safe. `capacity-group-lib`
+    has the capacity group's configuration and its restoration claim
+    (`DEFAULT_CAPACITY_GROUP_NAME`, `buildDemandAwareCapacityGroup`,
+    `capacityGroupRestorationClaim`).
+  - `seed-sweep-lib` (949) keeps the seed specification, the statistics, what
+    every seed of a sweep has to share, and `buildSweepSummary`.
+    `arm-metrics-lib` has `armMetrics`. `adaptive-proof-lib` has
+    `adaptiveProofFailureMessage` and the proof itself, `adaptiveProof`, which
+    is now exported.
+- `vllm-contention-lib` (was 1,777 lines) is now six files. It keeps the
+  arms, the workloads, the hypothesis thresholds, the evidence limits and the
+  arm order. `vllm-policy-lib` has the policy profiles, the managed arms'
+  policy and pool definition, the sampling cadence and the host limits.
+  `vllm-telemetry-lib` parses and summarizes the engine's metrics, and
+  `vllm-host-telemetry-lib` the GPU, the vLLM process tree and the macOS
+  host. `vllm-proof-lib` has `vllmSeedProof`. `vllm-sweep-proof-lib` has the
+  managed arm's recovery, the comparison of a seed's arms, `vllmSweepProof`,
+  `median` and the admission-boundary check. Six functions that were internal
+  are exported so the files can share them: `gate`, `observed`, `percentile`,
+  `round`, `partitionLabel` and `unlentReserveLabel`. `vllm-telemetry-lib`
+  also exports a new number check they share, `isFiniteNumber`.
+- `local-contention-lib` (was 2,815 lines) is now nine files. It keeps the
+  profile, the arms, the policy, the workload, the evidence limits, the
+  hypothesis thresholds, the arm order and `scenarioId`.
+  `local-contention-policy-lib` has the pool definition, the restoration
+  claim and the nominal grant. `local-contention-metrics-lib` has
+  `summarizeArmClasses`, `percentile` and `median`.
+  `local-contention-demand-lib` has `classDemandActivity` and
+  `classEncroachment`. `local-contention-invariants-lib` has
+  `capacityInvariantViolations`. `local-contention-lending-lib` has
+  `summarizeLendingEpisodes` and `summarizeClassHandoffSafety`.
+  `local-contention-timeline-lib` has `summarizeDemandTransitions` and
+  `criticalWindowDigest`. `local-contention-proof-lib` has
+  `localContentionSeedProof`. `local-contention-sweep-proof-lib` has
+  `compareLocalContention`, `localContentionProof` and `aggregateArmClass`.
+  Five functions that were internal are exported so the files can share
+  them: `count`, `observed`, `classSample`, `demandTransition` and `gate`.
+  `local-contention-metrics-lib` also exports a number check of its own,
+  `isFiniteNumber`. The profile is still read once, when
+  `local-contention-lib` loads, and an unknown one still stops the load.
+- Shapes that more than one module uses are declared once, under `types/`: the
+  request trace (`RequestTrace`), the load summary (`LoadSummary`), the load
+  generator's configuration and run state (`LoadgenConfig`, `LoadRun`), the
+  simulator (`SimConfig`, `SimPool`, `SimStats`), the replica
+  (`ReplicaConfig`, `AdmissionPolicy`), a managed arm's samples and demand
+  return (`ManagedSample`, `DemandReturn`), the engine observer's event log
+  (`BackendEvent`), Latchflo's grants, events, rebalances and demand
+  (`HandoffGrant`, `AdmissionClassGrant`, `ControllerEvent`,
+  `GrantLineageEntry`, `RebalanceResult`, `DemandRecord`), a burst run's clock
+  capture (`ClockProbeRow`, `BurstClockCapture`, `BurstTiming`), what a
+  seed sweep reads (`SweepArmSummary`, `SweepRecord`, `MetricSummary`), and
+  the vLLM experiment's workload, policy, engine metrics, arm results and
+  saved summary (`VllmWorkload`, `VllmPolicy`, `VllmSnapshot`,
+  `VllmArmResult`, `ProofGate`, `SavedVllmSummary`), a class's nominal grant
+  (`ClassGrant`, `NominalGrant`), the local contention benchmark's load
+  summary, arm result, comparison and capacity-invariant rows
+  (`ContentionLoadSummary`, `ContentionArmClass`, `ContentionComparison`,
+  `BorrowGrowthViolation`), how a process that a verify script started ended
+  and what it printed (`ChildRun`), and the check a verify script hands to its
+  parts (`Check`).
+- The lists in a vLLM arm's class result (`VllmArmClass`) are typed as
+  read-only, so the frozen result of `summarizeArmClasses` is accepted where
+  the vLLM proof reads it. `vllm-proof-lib` narrows them with its own list
+  check for that reason. It was compared with its JavaScript original again:
+  19,686 of 19,686 outcomes the same.
+- A command that names a converted module directly changes its extension, for
+  example `node load/loadgen.ts`, `node sim/sweep.ts` or
+  `node demo/verify-coordination.ts`. Every `npm run` command keeps its name.
+- The minimum Node.js version is now 22.18 (`engines.node` was `>=22`). It is
+  the first 22.x release that runs TypeScript without a flag. On an older 22.x
+  release, a command that loads a converted module stops with
+  `ERR_UNKNOWN_FILE_EXTENSION`.
+- `typescript` and `@types/node` are the project's first dev dependencies, so
+  `npm ci` now installs packages. `npm run check` runs `tsc --noEmit` with
+  `strict` on and `skipLibCheck` off, then the existing syntax check for the
+  JavaScript modules.
+- Add `npm test` and `npm run test:coverage`. 1,684 unit tests under `test/`
+  cover 99.9% of the lines of the 102 `*-lib.ts` modules. They pin trace hashes
+  for all three trace versions, rebuild a published trace byte for byte, check
+  all 83 published traces against `RequestTrace`, and pin request bodies,
+  headers, token counts and error messages recorded from the JavaScript
+  modules at 0.54.0. The Docker helpers in `demo/runtime-image-lib` are tested
+  against a stand-in `docker` command, so the tests need no Docker. Those of
+  `demo/support-stack-lib` run against a stand-in `docker`, a stand-in
+  browser, stand-in services and a socket that answers as Redis would, each
+  on a port of its own, so they start nothing and reach no real Redis. Those
+  of the tenant-fairness fleet and observation libraries run against
+  stand-ins for Latchflo and the Tyr replicas, and those of its prerequisites
+  against a stand-in `docker` and `openssl`. Those of the OpenAI overload
+  libraries send their requests to a stand-in provider on a loopback port,
+  or to a sender that answers from a script: none of them names the
+  provider's address. Those of the local contention runner's libraries ask
+  a stand-in on a loopback port that plays Ollama, Latchflo and a Tyr, or
+  readers that answer from a list, and do their waiting on a mocked clock.
+  The tests
+  of `demo/host-process-lib` start short-lived Node processes, and those of
+  `demo/identity-fixture-lib` need the `openssl` command, as the demos do, and
+  are skipped without it. The tests of `demo/burst-runtime-lib` run its two
+  preflights for real against stand-in probes, 0.4 s at a time, and those of
+  `demo/burst-clock-probe` run the fixed clock program once under `node`. The
+  tests of the lending, sweep, headroom, vLLM, admission-boundary,
+  burst-recovery and local-contention libraries were also run against the
+  JavaScript originals, with the imports redirected, and pass there too.
+  Those of the five libraries split from the local contention runner were run
+  against the runner's own text, each stretch of it bound to what its library
+  is given: 101 of the 103 pass there, and the other two test the `null` body
+  and a sampling interval the runner had fixed.
+  The local-contention tests run under the baseline profile, and one file of
+  them selects `unlent-concurrency-1` before it loads the libraries.
+  Those of `demo/handoff-evidence-lib` have no original to run against,
+  because its functions were part of one function before. CI runs
+  `npm test`.
+- `validateTrace` now also rejects a trace that passes its earlier checks but
+  is not a well-formed trace: no `planned` counts, an entry without a string
+  `id`, per-attempt values or sizes that are not numbers, or an
+  `availabilityProtocol` that is not a string. The message starts with
+  `trace is malformed:`. The earlier checks still run first, with the same
+  messages.
+- A usage frame whose token count is neither a number nor `null` is now
+  converted with `Number()`. Before, a string count was concatenated onto the
+  class's output-token total. No provider the harness supports, and not the
+  simulator, sends one.
+- A request whose JSON body is not an object, or whose `messages` is not a
+  list, is now treated as having no text by the provider simulator and by the
+  redis arm's token estimate. Before, such a request ended the simulator
+  process with a `TypeError`, and the redis arm's estimate had the same flaw.
+- `.check-batch-retries.ts` refuses a file that is not a request trace and
+  says which field is wrong.
+- `availabilityDistribution` names the episode when one marked `observed`
+  carries no `gapMs`. Before, the same input stopped with a `TypeError` about
+  reading a property of `undefined`. `backendAvailabilityEpisode` always sets
+  the two together.
+- Two fallback abort messages are spelled the American way: "Burst host
+  preflight canceled" and "burst preflight canceled". Each is used only when
+  a run is aborted with a null reason; an abort without one carries the
+  platform's own message. A clock capture that is aborted still records
+  `"cancelled"` in its `errors`, because saved evidence carries that value.
+  For the same reason the `handoffSafety` gate of a vLLM seed proof keeps
+  "acknowledgements" in its reason.
+- The credential note in a new local-contention summary names
+  `demo/identity-fixture-lib.ts`. Saved summaries keep the note they have.
+- `pairedMetric` stops with a `TypeError` that names the statistic if a t
+  tail or a sign test has no value for its arguments. Before, it stopped with
+  one about reading `toFixed` of `null`. Its own arguments are always finite,
+  so no ladder reaches either.
+- A sweep summary's `aggregate.lending.duplicateDrainAckEvents` is written as
+  `null` directly. It has been null in every sweep: the aggregate read the
+  count from each arm's metrics, which never carried it, so the type check
+  refused the read. The value a new sweep writes is the same, and
+  `demo/seed-sweep.ts` still prints `n/a` on its "duplicate drain ACKs"
+  line. The per-seed count is in `adaptiveProof.perSeed`.
+- `buildHeadroomPolicyComparison` returns a new object with `acceptance`
+  added, instead of adding the field to the object it built. The fields and
+  their order are the same.
+- `scripts/verify-publication.mjs` is still JavaScript. It makes the same
+  assertions about the load generator's, the simulator's, the tenant-fairness
+  library's and the vLLM library's source as before, read from the split
+  files, and its `percentile` pattern allows a return type. It also requires
+  the five new vLLM files and `demo/openai-overload-sweep-lib.ts`, and checks
+  `demo/restoration-evidence-lib.ts`. `demo/verify-local-contention-unlent.ts`
+  looks for the unlent concurrency gauge in that file, where the code that
+  reads it now is. The publication check's assertions about the lending
+  summary read `demo/lending-evidence-lib.ts` and
+  `demo/handoff-evidence-lib.ts` together, and those about the seed sweep
+  read `demo/seed-sweep-lib.ts` and `demo/adaptive-proof-lib.ts` together.
+  Those about the local contention library read its nine files together, and
+  the check requires the eight new ones. The profile check,
+  `demo/verify-local-contention-unlent.ts`, imports from the three files
+  that now hold the names it uses. The publication check names the converted
+  verify scripts by their new extension and reads the queue policy from
+  `demo/queue-policy.ts`. It also requires the files that
+  `verify-burst-recovery`, `verify-vllm-contention` and
+  `verify-local-contention` were split into. It reads the source of
+  `local-inference` and of `headroom-compare` from their `.ts` files, and
+  names the other converted runner scripts by their new extension. Its
+  assertions about the live OpenAI comparison read `demo/openai-live.ts` and
+  `demo/openai-live-lib.ts` together, and it requires the new library. Those
+  about the tenant-fairness runner read `demo/tenant-fairness.ts` and its four
+  libraries together, and those about the overload runner read
+  `demo/openai-overload.ts` and its six new libraries together. It requires
+  those six. Those about the local contention runner read
+  `demo/local-contention.ts` and its five new libraries together, and it
+  requires those five.
+- Unchanged: generated traces and their hashes, the request bodies and headers
+  the load generator sends, the field names and order of a summary, the
+  simulator's and replica's responses and metrics text, and every file under
+  `results/`.
 - The README is now an overview: the reproducibility table, how to run the
   public arms, a table of experiments and an index of the documentation. Its
   reference text moved to 18 topical guides under `guides/`. The text is
@@ -13,7 +734,8 @@
   `janbalangue/moflux-bench` for the same reason.
 - A link to a section of the README, such as `README.md#coordinator-distance`,
   no longer lands on that section. The sections are now in `guides/`.
-- No benchmark code, configuration, command or published evidence changed.
+- The documentation split changed no benchmark code, configuration, command or
+  published evidence.
 
 ## 0.54.0 - 2026-11-26
 

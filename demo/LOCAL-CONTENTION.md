@@ -99,7 +99,7 @@ measurement and absorbs the cold runtime/model load. Managed arms do **not** use
 censoring: either drain bound still invalidates a `static` or `moflux` run.
 
 Workload class is carried by signed identity (the shared
-`demo/identity-fixture-lib.mjs` JWKS fixture), not by a client header.
+`demo/identity-fixture-lib.ts` JWKS fixture), not by a client header.
 `priority.trustHeader` is `false` precisely because the load generator sends
 `x-priority`: a benchmark that let the client name its own admission class would
 be measuring the client.
@@ -120,7 +120,7 @@ before the trace starts and never enters a measured distribution.
 Phase 3 is the reason the trace format grew a second interactive arrival window.
 A control plane cannot lend a floor it never observes idle, so the workload has
 to contain an interval in which interactive demand is genuinely absent while
-batch traffic runs. `load/trace-lib.mjs` gained an optional
+batch traffic runs. `load/trace-lib.ts` gained an optional
 `interactiveResume*` window for this; without it the trace is byte-identical to
 version 1 or 2 and every historical hash still reproduces.
 
@@ -332,7 +332,7 @@ capacity handoff" when what had actually happened was borrow growth at a suspect
 instant and every handoff was acknowledged or safely aborted. `hypotheses.h4`
 remains as the conjunction of the two for one release.
 
-H1 and H2 can fail, and the fixtures in `demo/verify-local-contention.mjs`
+H1 and H2 can fail, and the fixtures in `demo/verify-local-contention-proof.ts`
 exercise them failing. A MoFlux arm that does not beat unmanaged Ollama is a
 negative result and the benchmark reports it as one.
 
@@ -392,10 +392,10 @@ self-hosted server has no price; the guard is on the address instead, it covers
 every arm endpoint plus the Ollama upstream and the control plane, and it runs
 before the first request.
 
-Unlike `demo/local-inference.mjs`, this benchmark has **no endpoint flag at
+Unlike `demo/local-inference.ts`, this benchmark has **no endpoint flag at
 all**. Arm endpoints are derived from constants on loopback, so there is nothing
 to point elsewhere. No provider credential is read or sent.
-`demo/verify-local-contention.mjs` asserts the runner's source contains no
+`demo/verify-local-contention.ts` asserts the runner's source contains no
 `--direct-url`-style override and no `OPENAI_API_KEY`, and
 `scripts/verify-publication.mjs` fails the release if one appears.
 

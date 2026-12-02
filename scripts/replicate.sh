@@ -13,11 +13,11 @@ mkdir -p results/replicates
 
 for seed in $(seq 1 "$SEEDS"); do
   echo "=== seed $seed ==="
-  node demo/run-demo.mjs \
+  node demo/run-demo.ts \
     --pause-ms=0 --skip-verify --seed="$seed" --phase-ms="$PHASE_MS"
   cp results/comparison.json "results/replicates/comparison-seed$seed.json"
 done
 
 echo
 echo "Aggregating $SEEDS seeds..."
-node scripts/aggregate.mjs results/replicates
+node scripts/aggregate.ts results/replicates

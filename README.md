@@ -37,7 +37,7 @@ stated here rather than buried.
 
 ## Run the public arms
 
-You need Node.js 22 or newer and Docker Compose v2. You do not need Tyr,
+You need Node.js 22.18 or newer and Docker Compose v2. You do not need Tyr,
 Latchflo or an API key, and there are no runtime npm dependencies.
 
 ```bash

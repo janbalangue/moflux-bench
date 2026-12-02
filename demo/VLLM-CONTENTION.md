@@ -88,7 +88,7 @@ turn a non-contention run into evidence about contention.
 ## Run it on NVIDIA
 
 Prerequisites are Docker Compose, an NVIDIA GPU visible to `nvidia-smi`, the
-NVIDIA container runtime, OpenSSL, Node.js 22+, the Tyr 0.35.0 image and the
+NVIDIA container runtime, OpenSSL, Node.js 22.18+, the Tyr 0.35.0 image and the
 licensed Latchflo 0.20.1 image, and network access for the first model download. vLLM's
 official container image is `vllm/vllm-openai`; this release pins `v0.18.0`.
 See the [official vLLM Docker guide](https://docs.vllm.ai/en/v0.18.0/deployment/docker/).
@@ -250,7 +250,7 @@ bounds for non-inferiority.
 To regenerate reporting from a saved run without modifying its raw evidence:
 
 ```bash
-node demo/reanalyze-vllm-reporting.mjs /absolute/path/to/run/summary.json /absolute/path/to/new-summary.json
+node demo/reanalyze-vllm-reporting.ts /absolute/path/to/run/summary.json /absolute/path/to/new-summary.json
 ```
 
 The output must be a new file outside reviewed evidence paths. Original runtime

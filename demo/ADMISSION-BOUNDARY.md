@@ -285,7 +285,7 @@ experiment measures.
 ## Implementation
 
 - `admission-8-unlent-2` is registered in `VLLM_POLICY_PROFILES`
-  ([vllm-contention-lib.mjs](vllm-contention-lib.mjs)) for
+  ([vllm-policy-lib.ts](vllm-policy-lib.ts)) for
   `metal-long-context-v1` only. Its `admissionScale` of 2 multiplies the
   published admission concurrency, floors and class ceilings. The engine
   arguments, token budget and floors, unlent token slices and lease timing come
@@ -297,7 +297,7 @@ experiment measures.
   including the static arm's queue.
 - `results/vllm-metal-long-context-admission-8-unlent-2` is protected as
   reviewed evidence before any run.
-- [admission-boundary-analysis.mjs](admission-boundary-analysis.mjs) computes
+- [admission-boundary-analysis.ts](admission-boundary-analysis.ts) computes
   Primary 1, Primary 2, the miss classification, the secondary measures and the
   drift yardstick. It requires identical traces for every paired seed and arm.
 

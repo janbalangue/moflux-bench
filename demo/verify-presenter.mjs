@@ -114,7 +114,7 @@ async function listenRequired(factory, port, label) {
 /**
  * True when nothing accepts a connection on 127.0.0.1:`port`.
  *
- * EADDRINUSE is not a usable signal for this handoff. `arms/replica.mjs` binds
+ * EADDRINUSE is not a usable signal for this handoff. `arms/replica.ts` binds
  * `0.0.0.0` and these doubles bind `127.0.0.1`, which the OS treats as two
  * different addresses: the double's `listen` succeeds while a replica is still
  * serving, and connections to `127.0.0.1` then go to the more specific bind —

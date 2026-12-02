@@ -117,8 +117,8 @@ latency, TTFT p95, rejects, and exact successor-grant proof coverage.
 ## Choose a different sweep
 
 ```bash
-node demo/seed-sweep.mjs --seeds=3,7,11 --step
-node demo/seed-sweep.mjs --seeds=10-14 --pause-ms=2500
+node demo/seed-sweep.ts --seeds=3,7,11 --step
+node demo/seed-sweep.ts --seeds=10-14 --pause-ms=2500
 ```
 
 `--seed=7` remains available for a backward-compatible single-seed run. Use

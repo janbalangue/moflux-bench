@@ -53,7 +53,7 @@ async function runLoadgen({ arm, seed, relayPort, upstreamPort }) {
   const child = spawn(
     process.execPath,
     [
-      path.join(ROOT, "load/loadgen.mjs"),
+      path.join(ROOT, "load/loadgen.ts"),
       `--targets=http://127.0.0.1:${upstreamPort}`,
       `--arm-label=${arm}`,
       `--seed=${seed}`,
