@@ -10,6 +10,7 @@ import {
   assertSafeRunDir,
   isReviewedEvidence,
   latestPointerFile,
+  publishedTopLevelSummaries,
   repoRelative,
   reviewedEvidenceInside,
   runDir,
@@ -56,6 +57,17 @@ describe("isReviewedEvidence", () => {
     ]) {
       assert.equal(isReviewedEvidence(rel), false, rel);
     }
+  });
+});
+
+describe("publishedTopLevelSummaries", () => {
+  test("keeps the reviewed summaries and drops what a run leaves beside them", () => {
+    const found = [
+      "CATALOG.md", "baseline.json", "coordinator-ladder.json", "curated", "runs", "scenario-trace.json",
+      "tenant-fairness", "tenant-fairness.json", "video-seed-sweep.json", "vllm-contention.json",
+    ];
+    assert.deepEqual(publishedTopLevelSummaries(found), ["tenant-fairness.json", "video-seed-sweep.json", "vllm-contention.json"]);
+    assert.deepEqual(publishedTopLevelSummaries([]), []);
   });
 });
 

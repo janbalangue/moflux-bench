@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { publishedTopLevelSummaries } from "../demo/evidence-paths-lib.ts";
 import { dig } from "../load/json-lib.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -47,9 +48,11 @@ for (const file of walk(path.join(root, "results/published"))) {
 /** A file under results/, parsed. Summaries of every era are read, so its shape is unknown. */
 const json = (rel: string): unknown => JSON.parse(readFileSync(path.join(root, "results", rel), "utf8"));
 // Require every published summary to be indexed, including future additions
-// to legacy locations. Raw arm/telemetry files have no sweep seed list.
+// to legacy locations. Raw arm/telemetry files have no sweep seed list. A
+// report that a run left at the top of results/ is generated output, not a
+// published summary, and the publication check is what reports it.
 const inventory = [
-  ...readdirSync(path.join(root, "results")).filter((f) => f.endsWith(".json")),
+  ...publishedTopLevelSummaries(readdirSync(path.join(root, "results"))),
   ...walk(path.join(root, "results/curated")).map((f) => path.relative(path.join(root, "results"), f).split(path.sep).join("/"))
     .filter((f) => f.endsWith(".json") && f.split("/").length <= 3)
     .filter((f) => { const j = json(f); return Array.isArray(dig(j, "seeds")) || Array.isArray(dig(j, "experiment", "seeds")); }),

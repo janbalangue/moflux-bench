@@ -32,6 +32,7 @@ import path from "node:path";
 import { RedisClient } from "../arms/redis-client.ts";
 import { lendingComparison, lendingMetrics } from "./lending-lib.ts";
 import { bootstrapCapacityGroup, findFreshDemandReport } from "./demand-bootstrap-lib.ts";
+import { promoteGroupLeases } from "./lease-promotion-lib.ts";
 import { summarizeAdmissionProvenance } from "./admission-provenance-lib.ts";
 import {
   DEFAULT_CAPACITY_GROUP_NAME,
@@ -1105,44 +1106,57 @@ function validateImages(env) {
 
 
 
-async function configurePools(token, grantTtlMs, { allowCreate }) {
+async function configurePool(token, partition, grantTtlMs, { allowCreate }) {
   const base = "http://127.0.0.1:18080";
+  const pool = {
+    globalMaxConcurrent: partition.ceilingMaxConcurrent,
+    minimumGrantMaxConcurrent: 1,
+    maxQueuePerAgent: maxQueuePerAgentForPool(partition.name),
+    globalTokenBudget: partition.ceilingTokenBudget,
+    minimumGrantTokenBudget: partition.reservation.requiredLocalGrant,
+    globalHighPriorityReserve: 0,
+    safetyReservePercent: 0,
+    grantTtlMs,
+  };
+  const update = await jsonRequest(`${base}/v1/pools/${partition.name}`, {
+    method: "PUT",
+    token,
+    body: pool,
+    allowed: [200, 404, 405],
+  });
+  if (update.status === 200) return;
+  if (!allowCreate) {
+    throw new Error(
+      `Latchflo must support PUT /v1/pools/{name} to promote enrollment grants ` +
+        `from ${OPT.enrollmentGrantTtlMs}ms to ${OPT.grantTtlMs}ms safely`,
+    );
+  }
+  const created = await jsonRequest(`${base}/v1/pools`, {
+    method: "POST",
+    token,
+    body: { name: partition.name, ...pool },
+    allowed: [200, 201, 409],
+  });
+  if (created.status === 409) {
+    throw new Error(
+      `${partition.name} already exists but this Latchflo build cannot update it; ` +
+        "use a build that supports PUT /v1/pools/{name}",
+    );
+  }
+}
+
+// `together` puts every pool's request in flight at once. Latchflo still takes
+// them one at a time, but back to back, which is what a capacity group needs
+// when its members' lease TTL changes: see lease-promotion-lib.ts.
+async function configurePools(token, grantTtlMs, { allowCreate, together = false }) {
+  if (together) {
+    await Promise.all(
+      RESOLVED_CAPACITY.map((partition) => configurePool(token, partition, grantTtlMs, { allowCreate })),
+    );
+    return;
+  }
   for (const partition of RESOLVED_CAPACITY) {
-    const pool = {
-      globalMaxConcurrent: partition.ceilingMaxConcurrent,
-      minimumGrantMaxConcurrent: 1,
-      maxQueuePerAgent: maxQueuePerAgentForPool(partition.name),
-      globalTokenBudget: partition.ceilingTokenBudget,
-      minimumGrantTokenBudget: partition.reservation.requiredLocalGrant,
-      globalHighPriorityReserve: 0,
-      safetyReservePercent: 0,
-      grantTtlMs,
-    };
-    const update = await jsonRequest(`${base}/v1/pools/${partition.name}`, {
-      method: "PUT",
-      token,
-      body: pool,
-      allowed: [200, 404, 405],
-    });
-    if (update.status === 200) continue;
-    if (!allowCreate) {
-      throw new Error(
-        `Latchflo must support PUT /v1/pools/{name} to promote enrollment grants ` +
-          `from ${OPT.enrollmentGrantTtlMs}ms to ${OPT.grantTtlMs}ms safely`,
-      );
-    }
-    const created = await jsonRequest(`${base}/v1/pools`, {
-      method: "POST",
-      token,
-      body: { name: partition.name, ...pool },
-      allowed: [200, 201, 409],
-    });
-    if (created.status === 409) {
-      throw new Error(
-        `${partition.name} already exists but this Latchflo build cannot update it; ` +
-          "use a build that supports PUT /v1/pools/{name}",
-      );
-    }
+    await configurePool(token, partition, grantTtlMs, { allowCreate });
   }
 }
 
@@ -1294,33 +1308,87 @@ async function startTyr(env) {
   // Existing enrollment leases remain authoritative until they expire; the
   // next safe rebalance then partitions one long-lived grant set across the
   // complete fleet.
+  if (CAPACITY_GROUP) {
+    const minTimeoutMs = await promoteCapacityGroupLeases(env.LATCHFLO_ADMIN_TOKEN);
+    return waitForUsableTyrFleet({ minTimeoutMs });
+  }
+  // Independent pools are reissued one by one, so each can be raised by itself.
   await configurePools(env.LATCHFLO_ADMIN_TOKEN, OPT.grantTtlMs, {
     allowCreate: false,
   });
-  if (CAPACITY_GROUP) {
-    await configureCapacityGroup(env.LATCHFLO_ADMIN_TOKEN, {
-      allowCreate: false,
-      capacityGroup: BOOTSTRAP_CAPACITY_GROUP,
+  for (const partition of CAPACITY.pools) {
+    await jsonRequest(`http://127.0.0.1:18080/v1/pools/${partition.name}/rebalance`, {
+      method: "POST",
+      token: env.LATCHFLO_ADMIN_TOKEN,
+      allowed: [200, 202],
     });
-    await jsonRequest(
-      `http://127.0.0.1:18080/v1/capacity-groups/${CAPACITY_GROUP.name}/rebalance`,
-      {
-        method: "POST",
-        token: env.LATCHFLO_ADMIN_TOKEN,
-        allowed: [200, 202],
-      },
-    );
-  } else {
-    for (const partition of CAPACITY.pools) {
-      await jsonRequest(`http://127.0.0.1:18080/v1/pools/${partition.name}/rebalance`, {
-        method: "POST",
-        token: env.LATCHFLO_ADMIN_TOKEN,
-        allowed: [200, 202],
-      });
-    }
   }
 
   return waitForUsableTyrFleet();
+}
+
+/**
+ * Raises a capacity group's pools from the enrollment lease to the steady one.
+ *
+ * Latchflo reissues a group as a unit and stamps each member's lease with its
+ * own pool's TTL, so a group issued between two pool updates gets one steady
+ * lease and one enrollment lease, and the short one cannot be replaced until
+ * the long one expires. The pools are therefore raised together, under a lease
+ * the group is known to hold for longer than the requests take.
+ *
+ * Returns how long the fleet must be given to become usable. That is longer
+ * than usual only when Latchflo's grant records show a member was left behind
+ * anyway, which nothing but the steady lease's expiry can repair.
+ */
+async function promoteCapacityGroupLeases(token) {
+  const base = "http://127.0.0.1:18080";
+  const promotion = await promoteGroupLeases(
+    {
+      installGroup: () => configureCapacityGroup(token, {
+        allowCreate: false,
+        capacityGroup: BOOTSTRAP_CAPACITY_GROUP,
+      }),
+      promotePools: () => configurePools(token, OPT.grantTtlMs, {
+        allowCreate: false,
+        together: true,
+      }),
+      listGrants: async () => {
+        const response = await jsonRequest(`${base}/v1/grants?limit=200`, {
+          token,
+          allowed: [200],
+        });
+        return response.body?.grants;
+      },
+      sleep,
+    },
+    {
+      pools: CAPACITY_GROUP.members.map((member) => member.pool),
+      enrollmentTtlMs: OPT.enrollmentGrantTtlMs,
+    },
+  );
+  await jsonRequest(`${base}/v1/capacity-groups/${CAPACITY_GROUP.name}/rebalance`, {
+    method: "POST",
+    token,
+    allowed: [200, 202],
+  });
+
+  if (promotion.skewError) {
+    console.log(
+      `${YELLOW}   Could not read Latchflo's grant records after promoting the leases ` +
+        `(${promotion.skewError}); continuing without that check.${OFF}`,
+    );
+  }
+  const stranded = promotion.skew?.stranded ?? [];
+  if (stranded.length === 0) return 0;
+  const behind = stranded
+    .map((member) => `${member.pool} (${Math.ceil(member.strandedMs / 1000)} s)`)
+    .join(", ");
+  console.log(
+    `${YELLOW}   Latchflo left ${behind} on a lease that ends before the rest of capacity ` +
+      `group ${CAPACITY_GROUP.name}. It reissues the group when the last lease expires at ` +
+      `${promotion.skew.reissueAt}; waiting for that. No benchmark traffic has started.${OFF}`,
+  );
+  return OPT.grantTtlMs + 30000;
 }
 
 async function activateDemandAwareLending(token, measuredRunStartedAtMs, loadgen) {
@@ -1997,11 +2065,12 @@ function validateLiveGrantCapacity(statsRows) {
 }
 
 
-async function waitForUsableTyrFleet() {
+async function waitForUsableTyrFleet({ minTimeoutMs = 0 } = {}) {
   const timeoutMs = Math.max(
     45000,
     OPT.enrollmentGrantTtlMs * 4 + 15000,
     OPT.resetState ? 0 : OPT.grantTtlMs + 30000,
+    minTimeoutMs,
   );
   const deadline = Date.now() + timeoutMs;
   let last = "no fleet observation";

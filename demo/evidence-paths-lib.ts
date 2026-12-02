@@ -122,6 +122,20 @@ export function isReviewedEvidence(rel: string): boolean {
   });
 }
 
+/**
+ * The published summaries among the names found at the top of the results
+ * directory.
+ *
+ * A run may leave its own report beside them. The coordinator ladder writes
+ * `coordinator-ladder.json` there, and a presenter started by hand writes its
+ * scratch files there. Those are generated and ignored by git. A JSON file at
+ * the top of the results directory is a published summary only when its path
+ * is reviewed evidence.
+ */
+export function publishedTopLevelSummaries(names: readonly string[]): string[] {
+  return names.filter((name) => name.endsWith(".json") && isReviewedEvidence(`results/${name}`));
+}
+
 /** Reviewed entries that live inside `rel`, i.e. what a recursive delete would take. */
 export function reviewedEvidenceInside(rel: string): string[] {
   const candidate = normalize(rel);

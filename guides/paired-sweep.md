@@ -154,6 +154,15 @@ with `--enrollment-grant-ttl-ms`. It must remain shorter than `--grant-ttl-ms`;
 no benchmark traffic begins during enrollment. Demand-aware lending is armed
 only after fresh demand from the measured run is visible to Latchflo.
 
+A demand-aware run's two pools share a capacity group, and Latchflo reissues a
+group as a unit, giving each pool's lease that pool's own TTL. The presenter
+therefore raises both pools to the steady lease together, in the first half of
+an enrollment lease, and waits for the next lease when the current one is
+further along. If Latchflo's grant records still show a pool left on an
+enrollment lease beside steady ones, the presenter says so and waits for those
+to expire, for up to `--grant-ttl-ms` plus 30 seconds, instead of stopping at
+45 seconds.
+
 ## Recording and cleanup
 
 See [`demo/VIDEO-DEMO.md`](../demo/VIDEO-DEMO.md) for the recording flow and narration. Stop the

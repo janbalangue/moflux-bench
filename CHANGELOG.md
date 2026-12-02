@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.56.2 - 2026-12-01
+
+- Fix a race that ended a demand-aware run with `timed out waiting for one
+  simultaneous, usable Tyr grant set after enrollment`. The presenter raised
+  the two pools of a capacity group from the enrollment lease to the steady
+  lease with one request each. Latchflo reissues a capacity group as a unit,
+  gives each pool's lease that pool's own TTL, and rebalances the group on
+  every pool update. A pool update that arrives while the group has no
+  unexpired lease therefore issues the group at once: the steady lease for the
+  pool just raised and the enrollment lease for the other. The short lease
+  runs out, and its pool has no grant until the long ones expire.
+- On 2026-12-01 this ended a `demo:coordinator:adaptive` ladder at seed 4 of
+  its 50 ms rung. `sim-interactive` was raised 73 ms after the enrollment lease
+  expired and 34 ms before `sim-batch` was. `sim-batch` got a 2-second lease
+  beside four 120-second ones, and `tyr-r4` then had no `sim-batch` grant for
+  118 seconds. The presenter waits 45 seconds.
+- `demo/lease-promotion-lib.ts` now reinstalls the unchanged capacity group
+  before the pools are raised. Latchflo's reply says how long the group's
+  lease has left, and a group with nothing out is issued a new enrollment
+  lease by that request. The presenter raises both pools together in the first
+  half of a lease, where Latchflo neither reissues nor renews it, and waits
+  for the next lease when the current one is further along. This can add about
+  two seconds to the start of a demand-aware run. Static runs are unchanged:
+  their pools are reissued one by one.
+- The presenter then reads Latchflo's grant records. If a pool was still left
+  on an enrollment lease beside steady ones, it says so and waits for those to
+  expire, for up to `--grant-ttl-ms` plus 30 seconds, instead of stopping at
+  45 seconds.
+- Twenty unit tests cover the library. One replays the failed run's timeline
+  on a model of Latchflo's reissue rule, and one reads the failed run's lease
+  records. Replayed in process against Latchflo 0.21.0's allocator, the old
+  request order issued the failed run's five leases again, to the millisecond,
+  and the new order left all five holders on 120-second leases. The presenter
+  change has not been run against the licensed stack.
+- Fix the evidence catalog check, and the `launchNode` unit test that runs it,
+  failing with `published summary missing from catalog:
+  coordinator-ladder.json`. The check took every JSON file at the top of
+  `results/` for a published summary. The coordinator ladder writes its report
+  there, and so does a presenter started by hand, so `npm test` and
+  `npm run verify:catalog` failed once either had run. The check has done this
+  since it was added in 0.55.0. It now counts a top-level file only when its
+  path is reviewed evidence, which is the rule `verify:publication` already
+  applies. `verify:publication` still reports generated JSON left in
+  `results/`.
+- No measurement, summary field, pin or published evidence changed.
+
 ## 0.56.1 - 2026-12-01
 
 - Fix a race that ended a run with `Demo failed: kill EPERM`. To tell whether
